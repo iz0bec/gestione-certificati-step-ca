@@ -122,7 +122,7 @@ nuovoCertificato() {
          ;;
          255);;
       esac
-   cmd="step ca certificate $nomeAlternativo  $san  key.pem cert.pem"
+   cmd="step ca certificate $nuovoCert  $san  key.pem cert.pem"
    dialog --clear --backtitle "$BACKTITLE" --title "Creo il certificato"\
                   --yesno "creo il certificato con i seguente parametri-> $cmd " 0 0
    creoCertificato=$?
