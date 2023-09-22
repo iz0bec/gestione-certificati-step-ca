@@ -9,6 +9,17 @@
 # 
 
 # Variabili Locali
+INTESTAZIONE="
+#!/bin/bash
+# -*- coding: utf-8 -*-
+#
+# certificati.sh.bash
+# @Author : Bartolomeo SANTORO (IZ0BEC) (info@iz0bec.info)
+# @Link   : https://www.iz0bec.info
+# @Date   : 22/9/2023, 08:56:41
+# @Descrizione : gestione certificati
+# 
+"
 PATHCERTIFICATI=$"$HOME/sviluppo/certs"
 BACKTITLE="Step CA Certication autority!"
 USAGE="
@@ -25,13 +36,9 @@ USAGE="
                     -v < nome certificato > verifico un certificato completo di suffisso es. localhost.iz0bec.loc
 
 "
-
-
-#NOMECERT=""
+CURCD=("$PWD")
 san=""
 #STEPCMD=$(step c "${SAN}" )
-
-
 
 # Funzioni Locali 
 informazioni() {
@@ -100,7 +107,7 @@ nuovoCertificato() {
             while ($loop)
                do
                   nomeAlternativo=$(\
-                  dialog --title "Nuovo certificato" \
+                  dialog --clear --backtitle "$BACKTITLE" --title "Nuovo certificato" \
                               --inputbox "Digita il Nome del nuovo nome alternativo al certificato compreso del dominio:" 0 0 \
                      3>&1 1>&2 2>&3 3>&-)
                   san+="--san $nomeAlternativo " 
@@ -122,14 +129,55 @@ nuovoCertificato() {
          ;;
          255);;
       esac
-   cmd="step ca certificate $nuovoCert  $san  key.pem cert.pem"
+   cmd="step ca certificate $nuovoCert  $san  cert.pem key.pem"
    dialog --clear --backtitle "$BACKTITLE" --title "Creo il certificato"\
                   --yesno "creo il certificato con i seguente parametri-> $cmd " 0 0
    creoCertificato=$?
    case $creoCertificato in
       0) 
-         dialog --msgbox "$cmd" 0 0 
-         sleep 1
+         if [ -d "$PATHCERTIFICATI/$nuovoCert" ]; then
+            dialog --clear --backtitle "$BACKTITLE" --yesno "La directory esiste già vuoi ricrearlo?" 0 0
+            res=$?
+            case $res in
+               0) 
+                rm -fr "$PATHCERTIFICATI/$nuovoCert" || exit 1
+                dirCert="$PATHCERTIFICATI/$nuovoCert"
+                     mkdir -p "$dirCert" || exit 1
+                     cd "$dirCert" || exit 1
+                     touch generacertificato.sh || exit 1
+                     chmod +x generacertificato.sh || exit 1
+                     echo "${INTESTAZIONE}"> generacertificato.sh || exit 1
+                     echo "${cmd}" >> generacertificato.sh || exit 1                    
+                     ./generacertificato.sh || exit 1
+                     sleep 2
+                     cd "$CURCD" || exit 1
+               ;;
+               1) ;;
+               255) ;;
+            esac
+         else
+            dialog --clear --backtitle "$BACKTITLE" --yesno "non esiste la cartella per il certificato di:
+             $nuovoCert la creo?" 0 0
+             res=$?
+             case $res in
+                  0) 
+                     dirCert="$PATHCERTIFICATI/$nuovoCert"
+                     mkdir -p "$dirCert" || exit 1
+                     cd "$dirCert" || exit 1
+                     touch generacertificato.sh || exit 1
+                     chmod +x generacertificato.sh || exit 1
+                     echo "${INTESTAZIONE}"> generacertificato.sh || exit 1
+                     echo "${cmd}" >> generacertificato.sh || exit 1                    
+                     ./generacertificato.sh || exit 1
+                     sleep 2
+                     cd "$CURCD" || exit 1
+                  ;;
+                  1) ;;
+                  255) ;;
+             esac
+            sleep 1  
+         fi
+         
       ;;
       1) return 0;;
       255) return 0;;
@@ -137,11 +185,6 @@ nuovoCertificato() {
    else 
       return 0
    fi
-   
-   #### DEBUG
-   # echo "Nuovo Certificato: $nuovoCertificato "
-   # sleep 1
-
 }
 
 verificaCertificato() {
