@@ -33,7 +33,8 @@ USAGE="
                     -h Help
                     -d Genero un Certificato con parametri di default (localhost)
                     -V Verifico il certificato per localhost
-                    -v < nome certificato > verifico un certificato completo di suffisso es. localhost.iz0bec.loc
+                    -v < nome certificato > verifico un certificato completo di suffisso
+                        es. localhost.iz0bec.loc
 
 "
 CURCD=("$PWD")
@@ -45,12 +46,12 @@ informazioni() {
 
    dialog --clear --backtitle "${BACKTITLE}" --msgbox "Informazioni:
       ______________________________________________________________________________
-      # myCert.bash                                                                 #
-      # @Author : Bartolomeo SANTORO (IZ0BEC) (info@iz0bec.info)                    #
-      # @Link   : https://www.iz0bec.info                                           #
-      # @Date   : 4/9/2023, 08:41:02                                                #
-      # @Descrizione : Utility che manipola i propri certificati con SmallStep CA   #
-      # @Dipendenza: Step cli                                                       #
+      # myCert.bash                                                                
+      # @Author : Bartolomeo SANTORO (IZ0BEC) (info@iz0bec.info)                   
+      # @Link   : https://www.iz0bec.info                                          
+      # @Date   : 4/9/2023, 08:41:02                                               
+      # @Descrizione : Utility che manipola i propri certificati con SmallStep CA  
+      # @Dipendenza: Step cli                                                      
       $USAGE
       ______________________________________________________________________________
          per maggiori informazioni andare su: https://wiki.iz0bec.info
@@ -199,13 +200,21 @@ rinnovaCertificato() {
    echo "Rinnova Certificato"
    sleep 1
 }
+
+eliminaCertificato() {
+
+   #### DEBUG
+   echo "elimina Certificato"
+   sleep 1
+}
 menu() {
  SCELTA=$(dialog --backtitle "${BACKTITLE}" --menu "Scegli l'oerazione" 0 0 0 \
    1 "Nuovo certificato"\
    2 "Verifica cerificato"\
    3 "rinnova certificato"\
+   4 "elimina un certificato"\
    8 "informazioni"\
-   9 "Esci"\
+   0 "Esci"\
    3>&1 1>&2 2>&3 3>&-); clear
    case $SCELTA in
       1)
@@ -217,16 +226,19 @@ menu() {
       3)
          rinnovaCertificato
       ;;
+      4)
+         eliminaCertificato
+      ;;
       8)
       informazioni
       ;;
-      9)
+      0)
       clear
-      echo "arrivederci"
+      dialog --clear --backtitle "$BACKTITLE" --msgbox "Arrivederci!!!!
+                                                         HAPPY CODING" 0 0 
       exit 0
    esac
 }
-
 # Controllo parametri
 if [ -d $"$PATHCERTIFICATI" ]; then 
     clear
@@ -234,24 +246,20 @@ if [ -d $"$PATHCERTIFICATI" ]; then
  else 
     dialog --clear --title "la directoy ${PATHCERTIFICATI} non esiste" --yesno "la creo"   0 0 && mkdir -p "${PATHCERTIFICATI}" || exit 1
  fi
-
-
-
-
 # Inizio script
 ESCI=0
-
 # Controllo parametri
 if [   -n "$1"  ]; then
     case $1 in
         -v) # < nome certificato > verifico un certificato
-            
-            read  -r -p "         Premi enter per terminare...."
-            exit 0
+            verificaCertificato  "${PATHCERTIFICATI}/localhost/cert.pem" 
         ;;
         -V) # Verifico il certificato per localhost
-
-            verificaCertificato  "${PATHCERTIFICATI}/localhost/cert.pem"
+            if [ -f  "${PATHCERTIFICATI}/localhost/cert.pem" ]; then
+               dialog --clear --backtitle "$BACKTITLE" --title "Informazioni sul certificato localhost " --msgbox "$(step certificate inspect "${PATHCERTIFICATI}/localhost/cert.pem" )" 0 0
+            else
+               dialog --clear --backtitle "$BACKTITLE" --title "info!" --msgbox "Non esiste nessun certificato per localhost" 0 0
+            fi
         ;;
         -d) # Genero un Certificato con parametri di default (localhost)
             #generaCertificato "localhost"
@@ -262,8 +270,7 @@ if [   -n "$1"  ]; then
             # read  -r -p "           Premi enter per terminare...."
             exit 0
         ;;
-        *)
-            
+        *)           
         ;;
     esac
 else # non ci sono paremeti da processare
