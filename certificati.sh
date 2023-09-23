@@ -34,7 +34,8 @@ USAGE="
                     -d Genero un Certificato con parametri di default (localhost)
                     -V Verifico il certificato per localhost
                     -v < nome certificato > verifico un certificato completo di suffisso
-                        es. localhost.iz0bec.loc
+                         es. localhost.iz0bec.loc
+                    -n Nuovo certificato
 
 "
 CURCD=("$PWD")
@@ -243,46 +244,66 @@ menu() {
    esac
 }
 # Controllo parametri
-if [ -d $"$PATHCERTIFICATI" ]; then 
-    clear
-    echo "OK"
- else 
-    dialog --clear --title "la directoy ${PATHCERTIFICATI} non esiste" --yesno "la creo"   0 0 && mkdir -p "${PATHCERTIFICATI}" || exit 1
- fi
-# Inizio script
-ESCI=0
-# Controllo parametri
-if [   -n "$1"  ]; then
-    case $1 in
-        -v) # < nome certificato > verifico un certificato
-            verificaCertificato  "${PATHCERTIFICATI}/localhost/cert.pem" 
-        ;;
-        -V) # Verifico il certificato per localhost
-            if [ -f  "${PATHCERTIFICATI}/localhost/cert.pem" ]; then
-               dialog --clear --backtitle "$BACKTITLE" --title "Informazioni sul certificato localhost " --msgbox "$(step certificate inspect "${PATHCERTIFICATI}/localhost/cert.pem" )" 0 0
-            else
-               dialog --clear --backtitle "$BACKTITLE" --title "info!" --msgbox "Non esiste nessun certificato per localhost" 0 0
-            fi
-        ;;
-        -d) # Genero un Certificato con parametri di default (localhost)
-            #generaCertificato "localhost"
-            read  -r -p "           Premi enter per terminare...."
-        ;;
-        -h) #Help
-            informazioni
-            # read  -r -p "           Premi enter per terminare...."
-            exit 0
-        ;;
-        *)           
-        ;;
-    esac
-else # non ci sono paremeti da processare
-   while [  $ESCI ] 
-   do
-      menu
-   done   
-fi
+if [ $(which step) ]; then
+      if [ -d $"$PATHCERTIFICATI" ]; then 
+         clear
+         echo "OK"
+      else 
+         dialog --clear --title "la directoy ${PATHCERTIFICATI} non esiste" --yesno "la creo"   0 0 && mkdir -p "${PATHCERTIFICATI}" || exit 1
+      fi
+      # Inizio script
+      ESCI=0
+      # Controllo parametri
+      if [   -n "$1"  ]; then
+         case $1 in
+            
+            -v) # < nome certificato > verifico un certificato
+                  verificaCertificato  "${PATHCERTIFICATI}/localhost/cert.pem" 
+            
+            ;;
+            
+            -V) # Verifico il certificato per localhost
+                  if [ -f  "${PATHCERTIFICATI}/localhost/cert.pem" ]; then
+                     dialog --clear --backtitle "$BACKTITLE" --title "Informazioni sul certificato localhost " --msgbox "$(step certificate inspect "${PATHCERTIFICATI}/localhost/cert.pem" )" 0 0
+                  else
+                     dialog --clear --backtitle "$BACKTITLE" --title "info!" --msgbox "Non esiste nessun certificato per localhost" 0 0
+                  fi
+            
+            ;;
+            
+            -d) # Genero un Certificato con parametri di default (localhost)
+                  #generaCertificato "localhost"
+                  read  -r -p "           Premi enter per terminare...."
+            
+            ;;
+            
+            -h) #Help
+                  informazioni
+                  # read  -r -p "           Premi enter per terminare...."
+                  exit 0
+            ;;
+            
+            -n)
+               nuovoCertificato
+            ;;
 
+            *)           
+            
+            ;;
+         esac
+      else # non ci sono paremeti da processare
+         while [  $ESCI ] 
+         do
+            menu
+         done   
+      fi
+else  # step non è installato 
+   dialog --clear --backtitle "$BACKTITLE" --title "AVVISO" --msgbox "Nel sistema non è installato step
+                                                                      si consiglia di installarlo seguendo le isturzioni che trovate su:
+                                                                      https://wiki.iz0bec.info
+                                                                      A Presto" 0 0
+   clear                                                                      
+fi
 
 
 
