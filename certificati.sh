@@ -81,20 +81,21 @@ dialogSceltaCertificato() {
          read -rp "- PREMI ENTER PER CONTINUARE -"
       done
    else
-      dialog --clear --backtitle "$BACKTITLE" --title "AVVISO" --msgbox "Non ci sono certificati da poter verificare" 0 0 || exit 1 
+      dialog --clear --backtitle "$BACKTITLE" --title "AVVISO!!!!" --msgbox "Non ci sono certificati da poter verificare" 0 0 || exit 1 
    fi    
 }
 
 nuovoCertificato() {
-   san=""
+   
    nuovoCert=$(\
          dialog --title "Nuovo certificato" \
                   --inputbox "Digita il Nome del nuovo certificato compreso del dominio:" 0 0 \
          3>&1 1>&2 2>&3 3>&- \
          )
+   san=" --san ${nuovoCert} "
    if [ -n "$nuovoCert"  ]; then
-      dialog --clear --backtitle "$BACKTITLE" --title "Nomi alternativi" \
-      --yesno "Il certificato avrà nomi alternativi" 7 60
+      dialog --clear --backtitle "$BACKTITLE" --title "$nuovoCert avrà Nomi alternativi?" \
+      --yesno "Il certificato oltre che a $san avrà nomi alternativi" 7 60
       # Get exit status
       # 0 means user hit [yes] button.
       # 1 means user hit [no] button.
@@ -108,12 +109,14 @@ nuovoCertificato() {
             while ($loop)
                do
                   nomeAlternativo=$(\
-                  dialog --clear --backtitle "$BACKTITLE" --title "Nuovo certificato" \
-                              --inputbox "Digita il Nome del nuovo nome alternativo al certificato compreso del dominio:" 0 0 \
+                  dialog --clear --backtitle "$BACKTITLE" --title "Nuovo certificato per $nuovoCert " \
+                              --inputbox "Digita il Nome del nuovo nome alternativo al certificato compreso del dominio oltre
+                                           a ${san}:" 0 0 \
                      3>&1 1>&2 2>&3 3>&-)
                   san+="--san $nomeAlternativo " 
-                  dialog --clear --backtitle "$BACKTITLE" --title "Nomi alternativi" \
-                           --yesno "Il certificato avrà nomi alternativi oltre a $san" 7 60
+                  dialog --clear --backtitle "$BACKTITLE" --title "Nomi alternativi per $nomeCertificato" \
+                           --yesno "Il certificato avrà nomi alternativi oltre a:
+                                     ${san}" 7 60
                   ancora=$?
                   case $ancora in
                      0) ;;
@@ -137,7 +140,7 @@ nuovoCertificato() {
    case $creoCertificato in
       0) 
          if [ -d "$PATHCERTIFICATI/$nuovoCert" ]; then
-            dialog --clear --backtitle "$BACKTITLE" --yesno "La directory esiste già vuoi ricrearlo?" 0 0
+            dialog --clear --backtitle "$BACKTITLE"  --title "Controllao che la directory per $nuovoCert estista" --yesno "La directory esiste già vuoi ricrearlo?" 0 0
             res=$?
             case $res in
                0) 
@@ -157,7 +160,7 @@ nuovoCertificato() {
                255) ;;
             esac
          else
-            dialog --clear --backtitle "$BACKTITLE" --yesno "non esiste la cartella per il certificato di:
+            dialog --clear --backtitle "$BACKTITLE" --title " Controllao che la directory per $nuovoCert estista" --yesno "non esiste la cartella per il certificato di:
              $nuovoCert la creo?" 0 0
              res=$?
              case $res in
