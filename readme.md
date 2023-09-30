@@ -30,7 +30,7 @@
 ### inizializza step
 
 ```bash
-step ca bootstrap --ca-url https://ca.iz0bec.info --fingerprint  41b40c5778aff3e42569328d56be004e9e41cdbbce34755de46ff419cbf3a6b
+step ca bootstrap --ca-url https://ca.iz0bec.info --fingerprint  41b40c5778aff3e42569328d56be004e9e41cdbbce34755de46ff419cbf3a6bb
  ```
 
  se stai usando mac os usa questo comando
