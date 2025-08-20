@@ -48,6 +48,13 @@ san=""
 SOGLIA_CRITICA=7
 SOGLIA_WARNING=30
 
+# Configurazione password CA automatica
+CA_PASSWORD_FILE="$HOME/.step/ca-password.txt"
+ENABLE_AUTO_PASSWORD=true
+
+# Template per script di generazione unificato
+SCRIPT_TEMPLATE_NAME="rigenera-certificato.sh"
+
 # Colori per output
 ROSSO='\033[0;31m'
 GIALLO='\033[1;33m'
@@ -59,20 +66,31 @@ NC='\033[0m' # No Color
 
 # Funzioni Locali 
 informazioni() {
-   dialog --clear --backtitle "${BACKTITLE}" --msgbox "🔐 MyCert v2.0.0 - Informazioni
+   local passwordStatus="❌ NON CONFIGURATA"
+   if checkPasswordCA; then
+      passwordStatus="✅ ATTIVA"
+   fi
+   
+   dialog --clear --backtitle "${BACKTITLE}" --msgbox "🔐 MyCert v2.0.1 - Informazioni
    ═══════════════════════════════════════════════════════════════════════════════
    
    📋 DESCRIZIONE:
    Utility avanzata per la gestione di certificati SSL tramite SmallStep CA
-   con interfaccia TUI moderna e funzionalità automatizzate.
+   con interfaccia TUI moderna e funzionalità completamente automatizzate.
    
    👨‍💻 AUTORE: Bartolomeo SANTORO (IZ0BEC)
    📧 EMAIL: info@iz0bec.info
    🌐 SITO: https://www.iz0bec.info
    📚 WIKI: https://wiki.iz0bec.info
-   📅 VERSIONE: 2.0.0 ($(date +%d/%m/%Y))
+   📅 VERSIONE: 2.0.1 ($(date +%d/%m/%Y))
    
-   ✨ NUOVE FUNZIONALITÀ v2.0.0:
+   ✨ NUOVE FUNZIONALITÀ v2.0.1:
+   • 🔑 Password CA automatica per rigenerazione senza intervento
+   • 🔧 Template script unificato per tutti i certificati
+   • 🔄 Aggiornamento automatico script esistenti
+   • 📁 Script standardizzato: $SCRIPT_TEMPLATE_NAME
+   
+   ✨ FUNZIONALITÀ v2.0.0:
    • ⏰ Controllo automatico scadenze con notifiche
    • 📊 Dashboard interattiva con stato certificati
    • 🔄 Rinnovo certificati con backup automatico
@@ -82,6 +100,11 @@ informazioni() {
    • 📱 Notifiche desktop (macOS/Linux)
    • 📝 Logging avanzato delle operazioni
    
+   🔧 STATO CONFIGURAZIONE:
+   • Password CA automatica: $passwordStatus
+   • Template script: $SCRIPT_TEMPLATE_NAME
+   • Directory certificati: $PATHCERTIFICATI
+   
    🔧 DIPENDENZE:
    • Step CLI (SmallStep CA)
    • dialog (interfaccia TUI)
@@ -90,6 +113,182 @@ informazioni() {
    
    📡 73 de IZ0BEC - HAPPY CODING!
    ═══════════════════════════════════════════════════════════════════════════════" 0 0
+}
+
+# Funzione per configurare la password CA automatica
+configuaPasswordCA() {
+   dialog --clear --backtitle "$BACKTITLE" --title "CONFIGURAZIONE PASSWORD CA" \
+          --yesno "Vuoi configurare la password CA per l'automazione?\n\nQuesto permetterà la rigenerazione automatica dei certificati\nsenza richiedere la password interattivamente.\n\n⚠️  La password sarà salvata in modo sicuro in:\n$CA_PASSWORD_FILE" 0 0
+   
+   if [ $? -eq 0 ]; then
+      # Richiedi la password
+      local password
+      password=$(dialog --clear --backtitle "$BACKTITLE" --title "PASSWORD CA" \
+                        --passwordbox "Inserisci la password della CA:" 0 0 \
+                        3>&1 1>&2 2>&3 3>&-)
+      
+      if [ -n "$password" ]; then
+         # Crea directory se non esiste
+         mkdir -p "$(dirname "$CA_PASSWORD_FILE")"
+         
+         # Salva password con permessi sicuri
+         echo "$password" > "$CA_PASSWORD_FILE"
+         chmod 600 "$CA_PASSWORD_FILE"
+         
+         # Abilita automazione
+         sed -i.bak 's/ENABLE_AUTO_PASSWORD=true/ENABLE_AUTO_PASSWORD=true/' "$0"
+         
+         dialog --clear --backtitle "$BACKTITLE" --title "CONFIGURAZIONE COMPLETATA" \
+                --msgbox "✅ Password CA configurata con successo!\n\n📁 File: $CA_PASSWORD_FILE\n🔒 Permessi: 600 (solo proprietario)\n🤖 Automazione: ABILITATA\n\n💡 Ora puoi usare la rigenerazione automatica\nsenza inserire la password manualmente." 0 0
+      else
+         dialog --clear --backtitle "$BACKTITLE" --msgbox "❌ Password non inserita. Configurazione annullata." 0 0
+      fi
+   fi
+}
+
+# Funzione per verificare se la password automatica è disponibile
+checkPasswordCA() {
+   if [ "$ENABLE_AUTO_PASSWORD" = "true" ] && [ -f "$CA_PASSWORD_FILE" ]; then
+      return 0
+   else
+      return 1
+   fi
+}
+
+# Funzione per ottenere il comando step con password automatica
+getStepCommand() {
+   local baseCmd="$1"
+   
+   if checkPasswordCA; then
+      echo "$baseCmd --password-file \"$CA_PASSWORD_FILE\""
+   else
+      echo "$baseCmd"
+   fi
+}
+
+# Funzione per creare template script unificato
+creaTemplateScript() {
+   local certDir="$1"
+   local nomeCert="$2"
+   local sanParams="$3"
+   local scriptPath="$certDir/$SCRIPT_TEMPLATE_NAME"
+   
+   # Estrai parametri SAN esistenti se disponibili
+   if [ -z "$sanParams" ] && [ -f "$certDir/cert.pem" ]; then
+      # Estrai SAN dal certificato esistente
+      sanParams=$(openssl x509 -in "$certDir/cert.pem" -noout -text 2>/dev/null | \
+                  grep -A1 "Subject Alternative Name" | tail -1 | \
+                  sed 's/DNS://g; s/IP Address://g; s/, / --san /g; s/^/--san /')
+   fi
+   
+   # Template script unificato
+   cat > "$scriptPath" << EOF
+#!/bin/bash
+# -*- coding: utf-8 -*-
+#
+# $SCRIPT_TEMPLATE_NAME
+# @Author : Bartolomeo SANTORO (IZ0BEC) (info@iz0bec.info)
+# @Link   : https://www.iz0bec.info
+# @Date   : $(date '+%d/%m/%Y, %H:%M:%S')
+# @Descrizione : Script unificato per rigenerazione certificato $nomeCert
+# @Dipendenza: Step CLI
+#
+
+# Configurazione certificato
+CERT_NAME="$nomeCert"
+SAN_PARAMS="$sanParams"
+CA_PASSWORD_FILE="$CA_PASSWORD_FILE"
+
+# Funzione principale di rigenerazione
+rigenera_certificato() {
+    echo "🔄 Rigenerando certificato: \$CERT_NAME"
+    echo "═══════════════════════════════════════"
+    
+    # Backup certificato esistente
+    if [ -f "cert.pem" ]; then
+        local backup_dir="backup_\$(date +%Y%m%d_%H%M%S)"
+        mkdir -p "\$backup_dir"
+        cp *.pem "\$backup_dir/" 2>/dev/null
+        echo "📦 Backup salvato in: \$backup_dir"
+    fi
+    
+    # Comando di rigenerazione
+    local cmd="step ca certificate \$CERT_NAME \$SAN_PARAMS cert.pem key.pem"
+    
+    # Aggiungi password file se disponibile
+    if [ -f "\$CA_PASSWORD_FILE" ]; then
+        cmd="\$cmd --password-file \"\$CA_PASSWORD_FILE\""
+        echo "🔐 Usando password automatica"
+    fi
+    
+    echo "📋 Comando: \$cmd"
+    echo ""
+    
+    # Esegui rigenerazione
+    if eval "\$cmd"; then
+        echo "✅ Certificato rigenerato con successo!"
+        
+        # Verifica certificato
+        if [ -f "cert.pem" ]; then
+            echo ""
+            echo "📋 Informazioni certificato:"
+            openssl x509 -in cert.pem -noout -subject -dates 2>/dev/null
+        fi
+        
+        # Log operazione
+        echo "\$(date '+%Y-%m-%d %H:%M:%S'): Certificato \$CERT_NAME rigenerato" >> ../mycert.log
+        
+        return 0
+    else
+        echo "❌ Errore nella rigenerazione del certificato"
+        echo "\$(date '+%Y-%m-%d %H:%M:%S'): ERRORE rigenerazione \$CERT_NAME" >> ../mycert.log
+        return 1
+    fi
+}
+
+# Funzione per mostrare informazioni
+mostra_info() {
+    echo "📋 INFORMAZIONI CERTIFICATO"
+    echo "═══════════════════════════════════════"
+    echo "🏷️  Nome: \$CERT_NAME"
+    echo "🔗 SAN: \$SAN_PARAMS"
+    echo "📁 Directory: \$(pwd)"
+    echo ""
+    
+    if [ -f "cert.pem" ]; then
+        echo "📄 Certificato corrente:"
+        openssl x509 -in cert.pem -noout -subject -dates -issuer 2>/dev/null
+    else
+        echo "❌ Nessun certificato trovato"
+    fi
+}
+
+# Gestione parametri
+case "\${1:-rigenera}" in
+    "rigenera"|"")
+        rigenera_certificato
+        ;;
+    "info")
+        mostra_info
+        ;;
+    "help")
+        echo "Uso: \$0 [rigenera|info|help]"
+        echo ""
+        echo "Comandi:"
+        echo "  rigenera  - Rigenera il certificato (default)"
+        echo "  info      - Mostra informazioni certificato"
+        echo "  help      - Mostra questo aiuto"
+        ;;
+    *)
+        echo "❌ Parametro non riconosciuto: \$1"
+        echo "💡 Usa '\$0 help' per vedere l'aiuto"
+        exit 1
+        ;;
+esac
+EOF
+
+   chmod +x "$scriptPath"
+   echo "📝 Template script creato: $scriptPath"
 }
 
 dialogSceltaCertificato() {
@@ -165,9 +364,12 @@ nuovoCertificato() {
          ;;
          255);;
       esac
-   cmd="step ca certificate $nuovoCert  $san  cert.pem key.pem"
+   # Prepara comando con password automatica se disponibile
+   local baseCmd="step ca certificate $nuovoCert $san cert.pem key.pem"
+   cmd=$(getStepCommand "$baseCmd")
+   
    dialog --clear --backtitle "$BACKTITLE" --title "Creo il certificato"\
-                  --yesno "creo il certificato con i seguente parametri-> $cmd " 0 0
+                  --yesno "creo il certificato con i seguente parametri-> $baseCmd " 0 0
    creoCertificato=$?
    case $creoCertificato in
       0) 
@@ -178,15 +380,26 @@ nuovoCertificato() {
                0) 
                 rm -fr "$PATHCERTIFICATI/$nuovoCert" || exit 1
                 dirCert="$PATHCERTIFICATI/$nuovoCert"
-                     mkdir -p "$dirCert" || exit 1
-                     cd "$dirCert" || exit 1
-                     touch generacertificato.sh || exit 1
-                     chmod +x generacertificato.sh || exit 1
-                     echo "${INTESTAZIONE}"> generacertificato.sh || exit 1
-                     echo "${cmd}" >> generacertificato.sh || exit 1                    
-                     ./generacertificato.sh || exit 1
-                     sleep 2
-                     cd "$CURCD" || exit 1
+                mkdir -p "$dirCert" || exit 1
+                cd "$dirCert" || exit 1
+                
+                # Esegui comando di creazione certificato
+                if eval "$cmd"; then
+                   echo "✅ Certificato creato con successo!"
+                   
+                   # Crea template script unificato
+                   creaTemplateScript "$dirCert" "$nuovoCert" "$san"
+                   
+                   # Mantieni compatibilità con vecchio script
+                   echo "${INTESTAZIONE}" > generacertificato.sh
+                   echo "$baseCmd" >> generacertificato.sh
+                   chmod +x generacertificato.sh
+                   
+                   sleep 2
+                else
+                   echo "❌ Errore nella creazione del certificato"
+                fi
+                cd "$CURCD" || exit 1
                ;;
                1) ;;
                255) ;;
@@ -200,12 +413,23 @@ nuovoCertificato() {
                      dirCert="$PATHCERTIFICATI/$nuovoCert"
                      mkdir -p "$dirCert" || exit 1
                      cd "$dirCert" || exit 1
-                     touch generacertificato.sh || exit 1
-                     chmod +x generacertificato.sh || exit 1
-                     echo "${INTESTAZIONE}"> generacertificato.sh || exit 1
-                     echo "${cmd}" >> generacertificato.sh || exit 1                    
-                     ./generacertificato.sh || exit 1
-                     sleep 2
+                     
+                     # Esegui comando di creazione certificato
+                     if eval "$cmd"; then
+                        echo "✅ Certificato creato con successo!"
+                        
+                        # Crea template script unificato
+                        creaTemplateScript "$dirCert" "$nuovoCert" "$san"
+                        
+                        # Mantieni compatibilità con vecchio script
+                        echo "${INTESTAZIONE}" > generacertificato.sh
+                        echo "$baseCmd" >> generacertificato.sh
+                        chmod +x generacertificato.sh
+                        
+                        sleep 2
+                     else
+                        echo "❌ Errore nella creazione del certificato"
+                     fi
                      cd "$CURCD" || exit 1
                   ;;
                   1) ;;
@@ -745,10 +969,29 @@ rigeneraCertificatiScaduti() {
          echo "  📦 Backup salvato in: $backupDir"
       fi
       
-      # Rigenera il certificato usando step
-      if step ca certificate "$nomeCert" "$certDir/cert.pem" "$certDir/key.pem" --force 2>/dev/null; then
+      # Rigenera il certificato usando step con password automatica
+      local baseCmd="step ca certificate \"$nomeCert\" \"$certDir/cert.pem\" \"$certDir/key.pem\" --force"
+      local cmd=$(getStepCommand "$baseCmd")
+      
+      if eval "$cmd" 2>/dev/null; then
          echo "  ✅ $nomeCert rigenerato con successo"
          ((rigenerati++))
+         
+         # Estrai i parametri SAN dal certificato esistente per il template
+         local sanParams=""
+         if [ -f "$certDir/cert.pem" ]; then
+            sanParams=$(openssl x509 -in "$certDir/cert.pem" -noout -text 2>/dev/null | \
+                       grep -A1 "Subject Alternative Name" | \
+                       tail -1 | \
+                       sed 's/^[[:space:]]*//' | \
+                       sed 's/DNS://g' | \
+                       sed 's/IP Address://g' | \
+                       sed 's/, / --san /g' | \
+                       sed 's/^/--san /')
+         fi
+         
+         # Crea/aggiorna template script unificato
+         creaTemplateScript "$certDir" "$nomeCert" "$sanParams"
          
          # Log dell'operazione
          echo "$(date '+%Y-%m-%d %H:%M:%S'): Certificato $nomeCert rigenerato automaticamente" >> "$PATHCERTIFICATI/mycert.log"
@@ -825,8 +1068,99 @@ EOF
       fi
    fi
 }
+
+aggiornaScriptEsistenti() {
+   local certificati=()
+   local aggiornati=0
+   
+   echo "🔄 Ricerca certificati esistenti..."
+   echo "═══════════════════════════════════════"
+   
+   # Trova tutti i certificati esistenti
+   while IFS= read -r -d '' cert; do
+      if [ -f "$cert" ]; then
+         local nomeCert
+         nomeCert=$(basename "$(dirname "$cert")")
+         certificati+=("$nomeCert")
+      fi
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   
+   if [ ${#certificati[@]} -eq 0 ]; then
+      echo "❌ Nessun certificato trovato!"
+      return 1
+   fi
+   
+   echo "📋 Trovati ${#certificati[@]} certificati"
+   echo "═══════════════════════════════════════"
+   
+   # Chiedi conferma
+   echo "⚠️  Questa operazione aggiornerà gli script di tutti i certificati esistenti."
+   echo "📁 Verrà creato il nuovo template script unificato ($SCRIPT_TEMPLATE_NAME)."
+   echo ""
+   read -p "🤔 Vuoi procedere con l'aggiornamento? (s/N): " conferma
+   
+   if [[ "$conferma" != "s" && "$conferma" != "S" ]]; then
+      echo "❌ Operazione annullata dall'utente"
+      return 1
+   fi
+   
+   echo ""
+   echo "🚀 Avvio aggiornamento script..."
+   echo "═══════════════════════════════════════"
+   
+   # Aggiorna ogni certificato
+   for nomeCert in "${certificati[@]}"; do
+      echo "🔄 Aggiornando: $nomeCert"
+      
+      local certDir="$PATHCERTIFICATI/$nomeCert"
+      
+      if [ -d "$certDir" ] && [ -f "$certDir/cert.pem" ]; then
+         # Estrai i parametri SAN dal certificato esistente
+         local sanParams=""
+         sanParams=$(openssl x509 -in "$certDir/cert.pem" -noout -text 2>/dev/null | \
+                    grep -A1 "Subject Alternative Name" | \
+                    tail -1 | \
+                    sed 's/^[[:space:]]*//' | \
+                    sed 's/DNS://g' | \
+                    sed 's/IP Address://g' | \
+                    sed 's/, / --san /g' | \
+                    sed 's/^/--san /')
+         
+         # Crea il nuovo template script
+         if creaTemplateScript "$certDir" "$nomeCert" "$sanParams"; then
+            echo "  ✅ Script aggiornato per $nomeCert"
+            ((aggiornati++))
+         else
+            echo "  ❌ Errore nell'aggiornamento di $nomeCert"
+         fi
+      else
+         echo "  ⚠️  Certificato $nomeCert non valido, saltato"
+      fi
+      
+      echo ""
+   done
+   
+   echo "📊 RIEPILOGO AGGIORNAMENTO"
+   echo "═══════════════════════════════════════"
+   echo "✅ Script aggiornati: $aggiornati"
+   echo "📁 Template utilizzato: $SCRIPT_TEMPLATE_NAME"
+   
+   if [ $aggiornati -gt 0 ]; then
+      echo ""
+      echo "🎉 Aggiornamento completato!"
+      echo "💡 Ora tutti i certificati hanno il nuovo script unificato"
+      
+      if checkPasswordCA; then
+         echo "🔑 Password CA automatica: ATTIVA"
+      else
+         echo "🔑 Password CA automatica: NON CONFIGURATA"
+         echo "   Usa l'opzione 11 del menu per configurarla"
+      fi
+   fi
+}
+
 menu() {
- SCELTA=$(dialog --backtitle "${BACKTITLE}" --menu "🔐 MyCert v2.0.0 - Gestione Certificati SSL" 0 0 0 \
+ SCELTA=$(dialog --backtitle "${BACKTITLE}" --menu "🔐 MyCert v2.0.1 - Gestione Certificati SSL" 0 0 0 \
    1 "📝 Nuovo certificato"\
    2 "🔍 Verifica certificato"\
    3 "🔄 Rinnova certificato"\
@@ -834,6 +1168,8 @@ menu() {
    5 "⏰ Controllo scadenze"\
    6 "📊 Dashboard certificati"\
    7 "🔧 Controllo automatico (cron)"\
+   11 "🔑 Configura password CA automatica"\
+   12 "🔧 Aggiorna script certificati esistenti"\
    10 "🔄 Rigenera certificati scaduti"\
    9 "💾 Backup certificati"\
    8 "ℹ️  Informazioni"\
@@ -861,9 +1197,15 @@ menu() {
       7)
           configuraCron
        ;;
-       10)
-          rigeneraCertificatiScaduti
-       ;;
+       11)
+           configuaPasswordCA
+        ;;
+        12)
+           aggiornaScriptEsistenti
+        ;;
+        10)
+           rigeneraCertificatiScaduti
+        ;;
        9)
           backupCertificati
        ;;
@@ -942,7 +1284,7 @@ if [ $(which step) ]; then
             ;;
             
             -h) #Help
-                  echo "🔐 MyCert v2.0.0 - Gestione Certificati SSL"
+                  echo "🔐 MyCert v2.0.1 - Gestione Certificati SSL"
                   echo "═══════════════════════════════════════════════"
                   echo "$USAGE"
                   echo ""

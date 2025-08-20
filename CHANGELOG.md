@@ -5,26 +5,55 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.1] - 2025-08-20 🔄
+## [2.0.1] - $(date +%Y-%m-%d) 🔑
 
 ### ✨ Nuove Funzionalità
 
-#### 🔄 Rigenerazione Automatica Certificati Scaduti
-- **Funzione**: `rigeneraCertificatiScaduti()` - Rigenerazione in blocco certificati scaduti
-- **Identificazione Automatica**: Scansione e rilevamento certificati scaduti
-- **Backup Automatico**: Salvataggio sicuro certificati esistenti con timestamp
-- **Rigenerazione Sicura**: Utilizzo Step CA con flag `--force`
-- **Gestione Errori**: Continua operazione anche con errori singoli
-- **Logging Completo**: Registrazione operazioni e errori in `mycert.log`
-- **Conferma Utente**: Richiesta conferma prima della rigenerazione
-- **Riepilogo Dettagliato**: Statistiche finali su successi ed errori
-- **Parametro CLI**: `-r` per esecuzione da terminale
-- **Menu Interattivo**: Opzione 10 nel menu principale
+#### 🔑 Password CA Automatica
+- **Funzione**: `configuaPasswordCA()` - Configurazione password CA per automazione
+- **Sicurezza**: Salvataggio password in file protetto con chmod 600
+- **Automazione**: Eliminazione richiesta password interattiva
+- **Integrazione**: Supporto automatico in tutte le funzioni Step CA
+- **Verifica**: Controllo stato configurazione password
+- **Menu**: Opzione 11 per configurazione password CA
+
+#### 🔧 Template Script Unificato
+- **Funzione**: `creaTemplateScript()` - Generazione script standardizzato
+- **Nome Standard**: `cert-manager.sh` per tutti i certificati
+- **Funzionalità Complete**: Rigenerazione, backup, verifica, info
+- **Password Automatica**: Integrazione con sistema password CA
+- **Estrazione SAN**: Rilevamento automatico parametri esistenti
+- **Logging**: Registrazione operazioni nel template
+- **Compatibilità**: Mantenimento script legacy `generacertificato.sh`
+
+#### 🔄 Aggiornamento Script Esistenti
+- **Funzione**: `aggiornaScriptEsistenti()` - Aggiornamento certificati esistenti
+- **Scansione Automatica**: Rilevamento tutti i certificati presenti
+- **Estrazione SAN**: Recupero parametri da certificati esistenti
+- **Aggiornamento Batch**: Creazione template per tutti i certificati
+- **Conferma Utente**: Richiesta conferma prima dell'aggiornamento
+- **Riepilogo**: Statistiche aggiornamenti completati
+- **Menu**: Opzione 12 per aggiornamento script
+
+#### 🔄 Rigenerazione Automatica Migliorata
+- **Password Automatica**: Integrazione con sistema password CA
+- **Template Aggiornato**: Creazione script unificato dopo rigenerazione
+- **Estrazione SAN**: Recupero automatico parametri da certificati esistenti
+- **Backup Sicuro**: Mantenimento backup con timestamp
+- **Logging Avanzato**: Registrazione dettagliata operazioni
+
+### 🔧 Miglioramenti
+- **Menu Aggiornato**: Nuove opzioni 11 e 12 per gestione avanzata
+- **Versione**: Aggiornamento a v2.0.1 in tutto il sistema
+- **Informazioni**: Stato configurazione password CA in sezione info
+- **Integrazione**: Supporto password automatica in `nuovoCertificato()`
+- **Sicurezza**: Gestione sicura password CA con permessi 600
 
 ### 📋 Aggiornamenti Documentazione
-- Aggiornato help con nuovo parametro `-r`
-- Aggiornata documentazione features con sezione rigenerazione
-- Esempi d'uso aggiornati
+- Aggiornata sezione informazioni con nuove funzionalità v2.0.1
+- Documentazione configurazione password CA automatica
+- Istruzioni utilizzo template script unificato
+- Esempi aggiornamento script esistenti
 
 ---
 
