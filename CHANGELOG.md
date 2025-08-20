@@ -5,6 +5,29 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2025-08-20 🔄
+
+### ✨ Nuove Funzionalità
+
+#### 🔄 Rigenerazione Automatica Certificati Scaduti
+- **Funzione**: `rigeneraCertificatiScaduti()` - Rigenerazione in blocco certificati scaduti
+- **Identificazione Automatica**: Scansione e rilevamento certificati scaduti
+- **Backup Automatico**: Salvataggio sicuro certificati esistenti con timestamp
+- **Rigenerazione Sicura**: Utilizzo Step CA con flag `--force`
+- **Gestione Errori**: Continua operazione anche con errori singoli
+- **Logging Completo**: Registrazione operazioni e errori in `mycert.log`
+- **Conferma Utente**: Richiesta conferma prima della rigenerazione
+- **Riepilogo Dettagliato**: Statistiche finali su successi ed errori
+- **Parametro CLI**: `-r` per esecuzione da terminale
+- **Menu Interattivo**: Opzione 10 nel menu principale
+
+### 📋 Aggiornamenti Documentazione
+- Aggiornato help con nuovo parametro `-r`
+- Aggiornata documentazione features con sezione rigenerazione
+- Esempi d'uso aggiornati
+
+---
+
 ## [2.0.0] - 2024-12-19 ✅ COMPLETATO
 
 ### 🚀 Nuove Funzionalità Implementate

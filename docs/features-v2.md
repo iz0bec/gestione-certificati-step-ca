@@ -112,7 +112,39 @@ La versione 2.0.0 di MyCert introduce funzionalità avanzate per la gestione aut
 - **Messaggi Contestuali**: Informazioni specifiche su scaduti/critici
 - **Logging Integrato**: Registrazione in `mycert.log`
 
-### 8. 🎨 Interfaccia Utente Migliorata
+### 8. 🔄 Rigenerazione Automatica Certificati Scaduti
+
+**Funzione:** `rigeneraCertificatiScaduti()`
+
+- **Identificazione Automatica**: Scansione di tutti i certificati per trovare quelli scaduti
+- **Backup Automatico**: Salvataggio dei certificati esistenti prima della rigenerazione
+- **Rigenerazione Sicura**: Utilizzo di `step ca certificate` con flag `--force`
+- **Logging Completo**: Registrazione di tutte le operazioni e errori
+- **Conferma Utente**: Richiesta di conferma prima di procedere
+- **Riepilogo Dettagliato**: Statistiche finali su successi ed errori
+
+**Caratteristiche:**
+- **Multi-Certificato**: Gestisce tutti i certificati scaduti in una singola operazione
+- **Backup Timestampato**: Ogni certificato viene salvato con timestamp univoco
+- **Gestione Errori**: Continua la rigenerazione anche se alcuni certificati falliscono
+- **Compatibilità**: Funziona sia da linea di comando che dal menu interattivo
+
+**Utilizzo:**
+```bash
+./certificati.sh -r  # Da linea di comando
+# Oppure dal menu principale: opzione 10
+```
+
+**Processo di Rigenerazione:**
+1. Scansione directory certificati
+2. Identificazione certificati scaduti
+3. Richiesta conferma utente
+4. Backup automatico certificati esistenti
+5. Rigenerazione con Step CA
+6. Logging operazioni
+7. Riepilogo finale
+
+### 9. 🎨 Interfaccia Utente Migliorata
 
 - **Menu Modernizzato**: Emoji e descrizioni chiare
 - **Feedback Visivo**: Indicatori di stato colorati
@@ -145,6 +177,7 @@ PATHCERTIFICATI="$HOME/sviluppo/certs"  # Directory certificati
 |-----------|-------------|----------|
 | `-s` | Controllo scadenze | `./certificati.sh -s` |
 | `-b` | Dashboard certificati | `./certificati.sh -b` |
+| `-r` | Rigenera certificati scaduti | `./certificati.sh -r` |
 | `-v <nome>` | Verifica certificato specifico | `./certificati.sh -v example.com` |
 | `-V` | Verifica localhost | `./certificati.sh -V` |
 | `-n` | Nuovo certificato | `./certificati.sh -n` |

@@ -26,7 +26,7 @@ USAGE="
 
                 uso:
 
-                $0 [-h]   [ -v < nome certificato > ]  [-D] [-V] [-s] [-b]
+                $0 [-h]   [ -v < nome certificato > ]  [-D] [-V] [-s] [-b] [-r]
                 
                 parametri:
                 
@@ -38,6 +38,7 @@ USAGE="
                     -n Nuovo certificato
                     -s Controllo scadenze certificati
                     -b Dashboard certificati
+                    -r Rigenera automaticamente tutti i certificati scaduti
 
 "
 CURCD=("$PWD")
@@ -388,28 +389,53 @@ controllaScadenze() {
          local nomeCert=$(basename "$(dirname "$cert")")
          local dataScadenza
          
-         # Estrai data di scadenza usando step
-         dataScadenza=$(step certificate inspect "$cert" --format json 2>/dev/null | \
-                       grep '"not_after"' | cut -d'"' -f4 | head -1)
+         # Estrai data di scadenza usando openssl
+          local endDateRaw
+          endDateRaw=$(openssl x509 -in "$cert" -noout -enddate 2>/dev/null | cut -d= -f2)
+          
+          if [ -n "$endDateRaw" ]; then
+             # Converti direttamente in timestamp Unix per macOS/Linux
+             local timestampScadenza
+             if [[ "$OSTYPE" == "darwin"* ]]; then
+                # macOS: usa gdate se disponibile, altrimenti parsing manuale
+                if command -v gdate >/dev/null 2>&1; then
+                   timestampScadenza=$(gdate -d "$endDateRaw" "+%s" 2>/dev/null)
+                else
+                   # Parsing manuale per macOS
+                   timestampScadenza=$(date -j -f "%b %d %H:%M:%S %Y %Z" "$endDateRaw" "+%s" 2>/dev/null)
+                fi
+             else
+                # Linux
+                timestampScadenza=$(date -d "$endDateRaw" "+%s" 2>/dev/null)
+             fi
+             
+             if [ -n "$timestampScadenza" ]; then
+                # Usa il timestamp direttamente per i calcoli
+                dataScadenza="$timestampScadenza"
+             fi
+          fi
          
          if [ -n "$dataScadenza" ]; then
-            # Converti in timestamp Unix
-            local timestampScadenza
-            timestampScadenza=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$dataScadenza" "+%s" 2>/dev/null || \
-                               date -d "$dataScadenza" "+%s" 2>/dev/null)
+            # dataScadenza è già un timestamp Unix
+            local timestampScadenza="$dataScadenza"
+            local giorniRimanenti=$(( (timestampScadenza - oggi) / 86400 ))
             
-            if [ -n "$timestampScadenza" ]; then
-               local giorniRimanenti=$(( (timestampScadenza - oggi) / 86400 ))
-               
-               if [ $giorniRimanenti -lt 0 ]; then
-                  scaduti+=("$nomeCert:$giorniRimanenti:$dataScadenza")
-               elif [ $giorniRimanenti -le $SOGLIA_CRITICA ]; then
-                  critici+=("$nomeCert:$giorniRimanenti:$dataScadenza")
-               elif [ $giorniRimanenti -le $SOGLIA_WARNING ]; then
-                  warning+=("$nomeCert:$giorniRimanenti:$dataScadenza")
-               else
-                  validi+=("$nomeCert:$giorniRimanenti:$dataScadenza")
-               fi
+            # Converti timestamp in data leggibile per il display
+            local dataLeggibile
+            if [[ "$OSTYPE" == "darwin"* ]]; then
+               dataLeggibile=$(date -j -f "%s" "$timestampScadenza" "+%d/%m/%Y" 2>/dev/null || echo "N/A")
+            else
+               dataLeggibile=$(date -d "@$timestampScadenza" "+%d/%m/%Y" 2>/dev/null || echo "N/A")
+            fi
+            
+            if [ $giorniRimanenti -lt 0 ]; then
+               scaduti+=("$nomeCert:$giorniRimanenti:$dataLeggibile")
+            elif [ $giorniRimanenti -le $SOGLIA_CRITICA ]; then
+               critici+=("$nomeCert:$giorniRimanenti:$dataLeggibile")
+            elif [ $giorniRimanenti -le $SOGLIA_WARNING ]; then
+               warning+=("$nomeCert:$giorniRimanenti:$dataLeggibile")
+            else
+               validi+=("$nomeCert:$giorniRimanenti:$dataLeggibile")
             fi
          fi
       fi
@@ -494,33 +520,58 @@ dashboardCertificati() {
          local stato="❓"
          local giorniRimanenti="N/A"
          
-         # Estrai data di scadenza
-         dataScadenza=$(step certificate inspect "$cert" --format json 2>/dev/null | \
-                       grep '"not_after"' | cut -d'"' -f4 | head -1)
+         # Estrai data di scadenza usando openssl
+          local endDateRaw
+          endDateRaw=$(openssl x509 -in "$cert" -noout -enddate 2>/dev/null | cut -d= -f2)
+          
+          if [ -n "$endDateRaw" ]; then
+             # Converti direttamente in timestamp Unix per macOS/Linux
+             local timestampScadenza
+             if [[ "$OSTYPE" == "darwin"* ]]; then
+                # macOS: usa gdate se disponibile, altrimenti parsing manuale
+                if command -v gdate >/dev/null 2>&1; then
+                   timestampScadenza=$(gdate -d "$endDateRaw" "+%s" 2>/dev/null)
+                else
+                   # Parsing manuale per macOS
+                   timestampScadenza=$(date -j -f "%b %d %H:%M:%S %Y %Z" "$endDateRaw" "+%s" 2>/dev/null)
+                fi
+             else
+                # Linux
+                timestampScadenza=$(date -d "$endDateRaw" "+%s" 2>/dev/null)
+             fi
+             
+             if [ -n "$timestampScadenza" ]; then
+                # Usa il timestamp direttamente
+                dataScadenza="$timestampScadenza"
+             fi
+          fi
          
          if [ -n "$dataScadenza" ]; then
-            local timestampScadenza
-            timestampScadenza=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$dataScadenza" "+%s" 2>/dev/null || \
-                               date -d "$dataScadenza" "+%s" 2>/dev/null)
+            # dataScadenza è già un timestamp Unix
+            local timestampScadenza="$dataScadenza"
+            giorniRimanenti=$(( (timestampScadenza - oggi) / 86400 ))
             
-            if [ -n "$timestampScadenza" ]; then
-               giorniRimanenti=$(( (timestampScadenza - oggi) / 86400 ))
-               
-               if [ $giorniRimanenti -lt 0 ]; then
-                  stato="🔴 SCADUTO"
-               elif [ $giorniRimanenti -le $SOGLIA_CRITICA ]; then
-                  stato="🟠 CRITICO"
-               elif [ $giorniRimanenti -le $SOGLIA_WARNING ]; then
-                  stato="🟡 WARNING"
-               else
-                  stato="🟢 VALIDO"
-               fi
+            if [ $giorniRimanenti -lt 0 ]; then
+               stato="🔴 SCADUTO"
+            elif [ $giorniRimanenti -le $SOGLIA_CRITICA ]; then
+               stato="🟠 CRITICO"
+            elif [ $giorniRimanenti -le $SOGLIA_WARNING ]; then
+               stato="🟡 WARNING"
+            else
+               stato="🟢 VALIDO"
             fi
          fi
          
          local dataFormattata
-         dataFormattata=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$dataScadenza" "+%d/%m/%Y" 2>/dev/null || \
-                         date -d "$dataScadenza" "+%d/%m/%Y" 2>/dev/null || echo "N/A")
+         if [ -n "$dataScadenza" ]; then
+            if [[ "$OSTYPE" == "darwin"* ]]; then
+               dataFormattata=$(date -j -f "%s" "$dataScadenza" "+%d/%m/%Y" 2>/dev/null || echo "N/A")
+            else
+               dataFormattata=$(date -d "@$dataScadenza" "+%d/%m/%Y" 2>/dev/null || echo "N/A")
+            fi
+         else
+            dataFormattata="N/A"
+         fi
          
          options+=("$nomeCert" "$stato | $giorniRimanenti giorni | Scade: $dataFormattata")
       fi
@@ -609,6 +660,122 @@ configuracron() {
    esac
 }
 
+rigeneraCertificatiScaduti() {
+   local oggi=$(date +%s)
+   local scaduti=()
+   local rigenerati=0
+   local errori=0
+   
+   echo "🔄 Ricerca certificati scaduti..."
+   echo "═══════════════════════════════════════"
+   
+   # Trova tutti i certificati (compatibile con bash 3.x)
+   while IFS= read -r -d '' cert; do
+      if [ -f "$cert" ]; then
+         local nomeCert
+         nomeCert=$(basename "$(dirname "$cert")")
+         
+         # Estrai data di scadenza usando openssl
+         local endDateRaw
+         endDateRaw=$(openssl x509 -in "$cert" -noout -enddate 2>/dev/null | cut -d= -f2)
+         
+         if [ -n "$endDateRaw" ]; then
+            # Converti direttamente in timestamp Unix per macOS/Linux
+            local timestampScadenza
+            if [[ "$OSTYPE" == "darwin"* ]]; then
+               # macOS: usa gdate se disponibile, altrimenti parsing manuale
+               if command -v gdate >/dev/null 2>&1; then
+                  timestampScadenza=$(gdate -d "$endDateRaw" "+%s" 2>/dev/null)
+               else
+                  # Parsing manuale per macOS
+                  timestampScadenza=$(date -j -f "%b %d %H:%M:%S %Y %Z" "$endDateRaw" "+%s" 2>/dev/null)
+               fi
+            else
+               # Linux
+               timestampScadenza=$(date -d "$endDateRaw" "+%s" 2>/dev/null)
+            fi
+            
+            if [ -n "$timestampScadenza" ]; then
+               local giorniRimanenti=$(( (timestampScadenza - oggi) / 86400 ))
+               
+               if [ $giorniRimanenti -lt 0 ]; then
+                  scaduti+=("$nomeCert")
+                  echo "🔴 SCADUTO: $nomeCert ($giorniRimanenti giorni)"
+               fi
+            fi
+         fi
+      fi
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   
+   if [ ${#scaduti[@]} -eq 0 ]; then
+      echo "✅ Nessun certificato scaduto trovato!"
+      return 0
+   fi
+   
+   echo ""
+   echo "📋 Trovati ${#scaduti[@]} certificati scaduti"
+   echo "═══════════════════════════════════════"
+   
+   # Chiedi conferma per la rigenerazione
+   echo "⚠️  ATTENZIONE: Questa operazione rigenererà TUTTI i certificati scaduti."
+   echo "📁 I certificati esistenti verranno sostituiti."
+   echo ""
+   read -p "🤔 Vuoi procedere con la rigenerazione? (s/N): " conferma
+   
+   if [[ "$conferma" != "s" && "$conferma" != "S" ]]; then
+      echo "❌ Operazione annullata dall'utente"
+      return 1
+   fi
+   
+   echo ""
+   echo "🚀 Avvio rigenerazione certificati..."
+   echo "═══════════════════════════════════════"
+   
+   # Rigenera ogni certificato scaduto
+   for nomeCert in "${scaduti[@]}"; do
+      echo "🔄 Rigenerando: $nomeCert"
+      
+      # Backup del certificato esistente
+      local certDir="$PATHCERTIFICATI/$nomeCert"
+      local backupDir="$certDir/backup_$(date +%Y%m%d_%H%M%S)"
+      
+      if [ -d "$certDir" ]; then
+         mkdir -p "$backupDir"
+         cp "$certDir"/*.pem "$backupDir/" 2>/dev/null
+         echo "  📦 Backup salvato in: $backupDir"
+      fi
+      
+      # Rigenera il certificato usando step
+      if step ca certificate "$nomeCert" "$certDir/cert.pem" "$certDir/key.pem" --force 2>/dev/null; then
+         echo "  ✅ $nomeCert rigenerato con successo"
+         ((rigenerati++))
+         
+         # Log dell'operazione
+         echo "$(date '+%Y-%m-%d %H:%M:%S'): Certificato $nomeCert rigenerato automaticamente" >> "$PATHCERTIFICATI/mycert.log"
+      else
+         echo "  ❌ Errore nella rigenerazione di $nomeCert"
+         ((errori++))
+         
+         # Log dell'errore
+         echo "$(date '+%Y-%m-%d %H:%M:%S'): ERRORE rigenerazione certificato $nomeCert" >> "$PATHCERTIFICATI/mycert.log"
+      fi
+      
+      echo ""
+   done
+   
+   echo "📊 RIEPILOGO RIGENERAZIONE"
+   echo "═══════════════════════════════════════"
+   echo "✅ Certificati rigenerati: $rigenerati"
+   echo "❌ Errori: $errori"
+   echo "📁 Log salvato in: $PATHCERTIFICATI/mycert.log"
+   
+   if [ $rigenerati -gt 0 ]; then
+      echo ""
+      echo "🎉 Rigenerazione completata!"
+      echo "💡 Ricorda di riavviare i servizi che utilizzano questi certificati"
+   fi
+}
+
 backupCertificati() {
    local backupDir="$PATHCERTIFICATI/backup_completo_$(date +%Y%m%d_%H%M%S)"
    local certificati=()
@@ -667,6 +834,7 @@ menu() {
    5 "⏰ Controllo scadenze"\
    6 "📊 Dashboard certificati"\
    7 "🔧 Controllo automatico (cron)"\
+   10 "🔄 Rigenera certificati scaduti"\
    9 "💾 Backup certificati"\
    8 "ℹ️  Informazioni"\
    0 "🚪 Esci"\
@@ -692,6 +860,9 @@ menu() {
       ;;
       7)
           configuraCron
+       ;;
+       10)
+          rigeneraCertificatiScaduti
        ;;
        9)
           backupCertificati
@@ -759,6 +930,12 @@ if [ $(which step) ]; then
                   dashboardCertificati
             ;;
             
+            -r) # Rigenera certificati scaduti
+                  echo "🔄 Rigenerazione certificati scaduti..."
+                  echo "═══════════════════════════════════════"
+                  rigeneraCertificatiScaduti
+            ;;
+            
             -d) # Genero un Certificato con parametri di default (localhost)
                   echo "🚧 Funzionalità in sviluppo..."
                   echo "Usa l'opzione -n per creare un nuovo certificato"
@@ -773,6 +950,7 @@ if [ $(which step) ]; then
                   echo "  $0 -n                    # Nuovo certificato (interattivo)"
                   echo "  $0 -s                    # Controllo scadenze"
                   echo "  $0 -b                    # Dashboard certificati"
+                  echo "  $0 -r                    # Rigenera certificati scaduti"
                   echo "  $0 -v example.com        # Verifica certificato specifico"
                   echo "  $0 -V                    # Verifica certificato localhost"
                   echo ""
