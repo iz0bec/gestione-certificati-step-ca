@@ -50,7 +50,7 @@ SOGLIA_WARNING=30
 
 # Configurazione password CA automatica
 CA_PASSWORD_FILE="$HOME/.step/ca-password.txt"
-ENABLE_AUTO_PASSWORD=false
+ENABLE_AUTO_PASSWORD=true
 
 # Template per script di generazione unificato
 SCRIPT_TEMPLATE_NAME="rigenera-certificato.sh"
@@ -136,7 +136,7 @@ configuaPasswordCA() {
          chmod 600 "$CA_PASSWORD_FILE"
          
          # Abilita automazione
-         sed -i.bak 's/ENABLE_AUTO_PASSWORD=false/ENABLE_AUTO_PASSWORD=true/' "$0"
+         sed -i.bak 's/ENABLE_AUTO_PASSWORD=true/ENABLE_AUTO_PASSWORD=true/' "$0"
          
          dialog --clear --backtitle "$BACKTITLE" --title "CONFIGURAZIONE COMPLETATA" \
                 --msgbox "✅ Password CA configurata con successo!\n\n📁 File: $CA_PASSWORD_FILE\n🔒 Permessi: 600 (solo proprietario)\n🤖 Automazione: ABILITATA\n\n💡 Ora puoi usare la rigenerazione automatica\nsenza inserire la password manualmente." 0 0

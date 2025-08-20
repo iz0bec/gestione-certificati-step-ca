@@ -20,7 +20,7 @@ INTESTAZIONE="
 # @Descrizione : gestione certificati
 # 
 "
-PATHCERTIFICATI=$"$HOME/sviluppo/certs"
+PATHCERTIFICATI="$HOME/sviluppo/mycert/certs"
 BACKTITLE="Step CA Certication autority!"
 USAGE="
 
@@ -213,7 +213,7 @@ rigenera_certificato() {
     fi
     
     # Comando di rigenerazione
-    local cmd="step ca certificate \$CERT_NAME \$SAN_PARAMS cert.pem key.pem"
+    local cmd="step ca certificate \$CERT_NAME \$SAN_PARAMS cert.pem key.pem --provisioner info@iz0bec.info --force"
     
     # Aggiungi password file se disponibile
     if [ -f "\$CA_PASSWORD_FILE" ]; then
