@@ -155,6 +155,11 @@ checkPasswordCA() {
    fi
 }
 
+# Funzione per rilevare automaticamente il provisioner JWK
+getJWKProvisioner() {
+   step ca provisioner list 2>/dev/null | grep -A1 '"type": "JWK"' | grep '"name":' | head -1 | sed 's/.*"name": "\([^"]*\)".*/\1/'
+}
+
 # Funzione per ottenere il comando step con password automatica
 getStepCommand() {
    local baseCmd="$1"
@@ -197,7 +202,19 @@ creaTemplateScript() {
 # Configurazione certificato
 CERT_NAME="$nomeCert"
 SAN_PARAMS="$sanParams"
+
+# Rileva automaticamente il percorso del file password CA
 CA_PASSWORD_FILE="$CA_PASSWORD_FILE"
+if [ -z "\$CA_PASSWORD_FILE" ]; then
+    # Prova percorsi standard
+    local step_path
+    step_path=\$(step path 2>/dev/null)
+    if [ -n "\$step_path" ] && [ -f "\$step_path/secrets/password" ]; then
+        CA_PASSWORD_FILE="\$step_path/secrets/password"
+    elif [ -f "\$HOME/.step/secrets/password" ]; then
+        CA_PASSWORD_FILE="\$HOME/.step/secrets/password"
+    fi
+fi
 
 # Funzione principale di rigenerazione
 rigenera_certificato() {
@@ -212,13 +229,27 @@ rigenera_certificato() {
         echo "📦 Backup salvato in: \$backup_dir"
     fi
     
+    # Rileva automaticamente il provisioner JWK
+    local jwk_provisioner
+    jwk_provisioner=\$(step ca provisioner list 2>/dev/null | grep -A1 '"type": "JWK"' | grep '"name":' | head -1 | sed 's/.*"name": "\([^"]*\)".*/\1/')
+    
+    if [ -z "\$jwk_provisioner" ]; then
+        echo "❌ Errore: Nessun provisioner JWK trovato"
+        echo "💡 Configura un provisioner JWK con: step ca provisioner add <name> --type JWK"
+        return 1
+    fi
+    
+    echo "🔧 Usando provisioner JWK: \$jwk_provisioner"
+    
     # Comando di rigenerazione
-    local cmd="step ca certificate \$CERT_NAME \$SAN_PARAMS cert.pem key.pem --provisioner info@iz0bec.info --force"
+    local cmd="step ca certificate \$CERT_NAME \$SAN_PARAMS cert.pem key.pem --provisioner \$jwk_provisioner --force"
     
     # Aggiungi password file se disponibile
-    if [ -f "\$CA_PASSWORD_FILE" ]; then
+    if [ -n "\$CA_PASSWORD_FILE" ] && [ -f "\$CA_PASSWORD_FILE" ]; then
         cmd="\$cmd --password-file \"\$CA_PASSWORD_FILE\""
-        echo "🔐 Usando password automatica"
+        echo "🔐 Usando password automatica: \$CA_PASSWORD_FILE"
+    else
+        echo "⚠️  Password CA non trovata, sarà richiesta interattivamente"
     fi
     
     echo "📋 Comando: \$cmd"
@@ -364,8 +395,17 @@ nuovoCertificato() {
          ;;
          255);;
       esac
+   # Rileva automaticamente il provisioner JWK
+   local jwkProvisioner
+   jwkProvisioner=$(getJWKProvisioner)
+   
+   if [ -z "$jwkProvisioner" ]; then
+      dialog --clear --backtitle "$BACKTITLE" --msgbox "❌ Errore: Nessun provisioner JWK trovato\n\n💡 Configura un provisioner JWK con:\nstep ca provisioner add <name> --type JWK" 0 0
+      return 1
+   fi
+   
    # Prepara comando con password automatica se disponibile
-   local baseCmd="step ca certificate $nuovoCert $san cert.pem key.pem"
+   local baseCmd="step ca certificate $nuovoCert $san cert.pem key.pem --provisioner $jwkProvisioner"
    cmd=$(getStepCommand "$baseCmd")
    
    dialog --clear --backtitle "$BACKTITLE" --title "Creo il certificato"\
@@ -996,7 +1036,18 @@ rigeneraCertificatiScaduti() {
          # Fallback: rigenera usando step direttamente e crea lo script
          echo "  ⚠️  Script unificato non trovato, usando comando diretto"
          
-         local baseCmd="step ca certificate \"$nomeCert\" \"$certDir/cert.pem\" \"$certDir/key.pem\" --force --provisioner info@iz0bec.info"
+         # Rileva automaticamente il provisioner JWK
+         local jwkProvisioner
+         jwkProvisioner=$(getJWKProvisioner)
+         
+         if [ -z "$jwkProvisioner" ]; then
+            echo "  ❌ Errore: Nessun provisioner JWK trovato per $nomeCert"
+            ((errori++))
+            continue
+         fi
+         
+         echo "  🔧 Usando provisioner JWK: $jwkProvisioner"
+         local baseCmd="step ca certificate \"$nomeCert\" \"$certDir/cert.pem\" \"$certDir/key.pem\" --force --provisioner $jwkProvisioner"
          local cmd=$(getStepCommand "$baseCmd")
          
          if eval "$cmd" 2>/dev/null; then
