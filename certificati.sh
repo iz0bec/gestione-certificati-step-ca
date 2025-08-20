@@ -969,38 +969,65 @@ rigeneraCertificatiScaduti() {
          echo "  📦 Backup salvato in: $backupDir"
       fi
       
-      # Rigenera il certificato usando step con password automatica
-      local baseCmd="step ca certificate \"$nomeCert\" \"$certDir/cert.pem\" \"$certDir/key.pem\" --force"
-      local cmd=$(getStepCommand "$baseCmd")
+      # Verifica se esiste lo script di rigenerazione unificato
+      local scriptRigenera="$certDir/$SCRIPT_TEMPLATE_NAME"
       
-      if eval "$cmd" 2>/dev/null; then
-         echo "  ✅ $nomeCert rigenerato con successo"
-         ((rigenerati++))
+      if [ -f "$scriptRigenera" ] && [ -x "$scriptRigenera" ]; then
+         # Usa lo script di rigenerazione unificato
+         echo "  🔧 Usando script unificato: $SCRIPT_TEMPLATE_NAME"
+         cd "$certDir" || continue
          
-         # Estrai i parametri SAN dal certificato esistente per il template
-         local sanParams=""
-         if [ -f "$certDir/cert.pem" ]; then
-            sanParams=$(openssl x509 -in "$certDir/cert.pem" -noout -text 2>/dev/null | \
-                       grep -A1 "Subject Alternative Name" | \
-                       tail -1 | \
-                       sed 's/^[[:space:]]*//' | \
-                       sed 's/DNS://g' | \
-                       sed 's/IP Address://g' | \
-                       sed 's/, / --san /g' | \
-                       sed 's/^/--san /')
+         if ./"$SCRIPT_TEMPLATE_NAME" 2>/dev/null; then
+            echo "  ✅ $nomeCert rigenerato con successo"
+            ((rigenerati++))
+            
+            # Log dell'operazione
+            echo "$(date '+%Y-%m-%d %H:%M:%S'): Certificato $nomeCert rigenerato automaticamente via script" >> "$PATHCERTIFICATI/mycert.log"
+         else
+            echo "  ❌ Errore nella rigenerazione di $nomeCert via script"
+            ((errori++))
+            
+            # Log dell'errore
+            echo "$(date '+%Y-%m-%d %H:%M:%S'): ERRORE rigenerazione certificato $nomeCert via script" >> "$PATHCERTIFICATI/mycert.log"
          fi
          
-         # Crea/aggiorna template script unificato
-         creaTemplateScript "$certDir" "$nomeCert" "$sanParams"
-         
-         # Log dell'operazione
-         echo "$(date '+%Y-%m-%d %H:%M:%S'): Certificato $nomeCert rigenerato automaticamente" >> "$PATHCERTIFICATI/mycert.log"
+         cd - >/dev/null || true
       else
-         echo "  ❌ Errore nella rigenerazione di $nomeCert"
-         ((errori++))
+         # Fallback: rigenera usando step direttamente e crea lo script
+         echo "  ⚠️  Script unificato non trovato, usando comando diretto"
          
-         # Log dell'errore
-         echo "$(date '+%Y-%m-%d %H:%M:%S'): ERRORE rigenerazione certificato $nomeCert" >> "$PATHCERTIFICATI/mycert.log"
+         local baseCmd="step ca certificate \"$nomeCert\" \"$certDir/cert.pem\" \"$certDir/key.pem\" --force --provisioner info@iz0bec.info"
+         local cmd=$(getStepCommand "$baseCmd")
+         
+         if eval "$cmd" 2>/dev/null; then
+            echo "  ✅ $nomeCert rigenerato con successo"
+            ((rigenerati++))
+            
+            # Estrai i parametri SAN dal certificato esistente per il template
+            local sanParams=""
+            if [ -f "$certDir/cert.pem" ]; then
+               sanParams=$(openssl x509 -in "$certDir/cert.pem" -noout -text 2>/dev/null | \
+                          grep -A1 "Subject Alternative Name" | \
+                          tail -1 | \
+                          sed 's/^[[:space:]]*//' | \
+                          sed 's/DNS://g' | \
+                          sed 's/IP Address://g' | \
+                          sed 's/, / --san /g' | \
+                          sed 's/^/--san /')
+            fi
+            
+            # Crea/aggiorna template script unificato
+            creaTemplateScript "$certDir" "$nomeCert" "$sanParams"
+            
+            # Log dell'operazione
+            echo "$(date '+%Y-%m-%d %H:%M:%S'): Certificato $nomeCert rigenerato automaticamente" >> "$PATHCERTIFICATI/mycert.log"
+         else
+            echo "  ❌ Errore nella rigenerazione di $nomeCert"
+            ((errori++))
+            
+            # Log dell'errore
+            echo "$(date '+%Y-%m-%d %H:%M:%S'): ERRORE rigenerazione certificato $nomeCert" >> "$PATHCERTIFICATI/mycert.log"
+         fi
       fi
       
       echo ""
