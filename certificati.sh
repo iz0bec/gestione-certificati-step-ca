@@ -296,7 +296,7 @@ dialogSceltaCertificato() {
     certificati=""
     options=()
     cmd=(dialog --keep-tite --no-tags --nocancel --backtitle "$0 by IZ0BEC" --menu "Seleziona il certificato:" 0 0 16)
-    certificati=($(find "$PATHCERTIFICATI" -name cert.pem -print )) || exit 1
+    certificati=($(find "$PATHCERTIFICATI" -name cert.pem -not -path "*/backup*" -print )) || exit 1
     if [ ${#certificati} -gt 0  ]; then
       for i in "${!certificati[@]}"
       do 
@@ -458,7 +458,7 @@ rinnovaCertificato() {
    certificati=""
    options=()
    cmd=(dialog --keep-tite --no-tags --nocancel --backtitle "$0 by IZ0BEC" --menu "Seleziona il certificato da rinnovare:" 0 0 16)
-   certificati=($(find "$PATHCERTIFICATI" -name cert.pem -print )) || exit 1
+   certificati=($(find "$PATHCERTIFICATI" -name cert.pem -not -path "*/backup*" -print )) || exit 1
    
    if [ ${#certificati} -gt 0  ]; then
       for i in "${!certificati[@]}"
@@ -554,7 +554,7 @@ eliminaCertificato() {
    certificati=""
    options=()
    cmd=(dialog --keep-tite --no-tags --nocancel --backtitle "$0 by IZ0BEC" --menu "Seleziona il certificato da eliminare:" 0 0 16)
-   certificati=($(find "$PATHCERTIFICATI" -name cert.pem -print )) || exit 1
+   certificati=($(find "$PATHCERTIFICATI" -name cert.pem -not -path "*/backup*" -print )) || exit 1
    if [ ${#certificati} -gt 0  ]; then
       for i in "${!certificati[@]}"
       do 
@@ -598,7 +598,7 @@ controllaScadenze() {
    # Trova tutti i certificati (compatibile con bash 3.x)
    while IFS= read -r -d '' cert; do
       certificati+=("$cert")
-   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -not -path "*/backup*" -print0 2>/dev/null)
    
    if [ ${#certificati[@]} -eq 0 ]; then
       dialog --clear --backtitle "$BACKTITLE" --title "CONTROLLO SCADENZE" \
@@ -727,7 +727,7 @@ dashboardCertificati() {
    # Trova tutti i certificati (compatibile con bash 3.x)
    while IFS= read -r -d '' cert; do
       certificati+=("$cert")
-   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -not -path "*/backup*" -print0 2>/dev/null)
    
    if [ ${#certificati[@]} -eq 0 ]; then
       dialog --clear --backtitle "$BACKTITLE" --title "DASHBOARD CERTIFICATI" \
@@ -929,7 +929,7 @@ rigeneraCertificatiScaduti() {
             fi
          fi
       fi
-   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -not -path "*/backup*" -print0 2>/dev/null)
    
    if [ ${#scaduti[@]} -eq 0 ]; then
       echo "✅ Nessun certificato scaduto trovato!"
@@ -1053,7 +1053,7 @@ backupCertificati() {
    # Trova tutti i certificati (compatibile con bash 3.x)
    while IFS= read -r -d '' cert; do
       certificati+=("$cert")
-   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -not -path "*/backup*" -print0 2>/dev/null)
    
    if [ ${#certificati[@]} -eq 0 ]; then
       dialog --clear --backtitle "$BACKTITLE" --title "BACKUP CERTIFICATI" \
@@ -1110,7 +1110,7 @@ aggiornaScriptEsistenti() {
          nomeCert=$(basename "$(dirname "$cert")")
          certificati+=("$nomeCert")
       fi
-   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -print0 2>/dev/null)
+   done < <(find "$PATHCERTIFICATI" -name "cert.pem" -type f -not -path "*/backup*" -print0 2>/dev/null)
    
    if [ ${#certificati[@]} -eq 0 ]; then
       echo "❌ Nessun certificato trovato!"
