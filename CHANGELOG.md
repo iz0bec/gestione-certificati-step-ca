@@ -5,53 +5,109 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - v2.0.0-dev
+## [2.0.0] - 2024-12-19 ✅ COMPLETATO
 
-### 🎯 Pianificato
-- Controllo automatico scadenze certificati
-- Dashboard avanzata con stato certificati
-- Sistema di notifiche desktop e email
-- Miglioramenti sicurezza e validazione input
-- Interfaccia utente migliorata con colori e icone
-- Sistema di backup automatico
-- Modularizzazione del codice
-- Sistema di hook personalizzabili
-- Plugin per integrazione con web server
+### 🚀 Nuove Funzionalità Implementate
+
+#### 🔄 Controllo Automatico Scadenze
+- ✅ Verifica automatica date di scadenza certificati
+- ✅ Soglie configurabili (critica: 7 giorni, warning: 30 giorni)
+- ✅ Notifiche desktop per certificati in scadenza (macOS/Linux)
+- ✅ Logging dettagliato delle verifiche in `mycert.log`
+- ✅ Integrazione con sistema cron per controlli automatici
+- ✅ Parametro `-s` per controllo da linea di comando
+
+#### 📊 Dashboard Avanzata
+- ✅ Vista tabellare di tutti i certificati con dialog
+- ✅ Indicatori visivi di stato (🔴 scaduto, 🟠 critico, 🟡 warning, 🟢 valido)
+- ✅ Informazioni dettagliate per ogni certificato selezionato
+- ✅ Calcolo automatico giorni rimanenti
+- ✅ Parametro `-b` per dashboard da linea di comando
+
+#### 🔄 Rinnovo Certificati Avanzato
+- ✅ Selezione intelligente con indicatori di stato
+- ✅ Backup automatico prima del rinnovo
+- ✅ Recupero comando originale da `generacertificato.sh`
+- ✅ Gestione errori con rollback automatico
+- ✅ Logging completo delle operazioni
+
+#### 🗑️ Eliminazione Sicura
+- ✅ Conferma multipla prima dell'eliminazione
+- ✅ Visualizzazione dettagli certificato
+- ✅ Avvisi chiari sull'irreversibilità
+- ✅ Feedback operazioni
+
+#### 🔔 Sistema di Notifiche
+- ✅ Notifiche desktop native (macOS con osascript, Linux con notify-send)
+- ✅ Messaggi contestuali per certificati scaduti/critici
+- ✅ Integrazione con logging system
+- ✅ Configurazione soglie personalizzate
+
+#### 🔧 Configurazione Cron Automatica
+- ✅ Setup guidato job cron per controlli giornalieri
+- ✅ Gestione conflitti con job esistenti
+- ✅ Istruzioni per configurazione manuale
+- ✅ Esecuzione automatica alle 9:00 ogni giorno
+
+#### 💾 Sistema di Backup Completo
+- ✅ Backup timestampato di tutti i certificati
+- ✅ Preservazione struttura directory originale
+- ✅ File informativo con istruzioni di restore
+- ✅ Prevenzione ricorsione backup
+- ✅ Statistiche certificati salvati
+
+#### 🎨 Interfaccia Utente Migliorata
+- ✅ Menu modernizzato con emoji e descrizioni
+- ✅ Feedback visivo con indicatori colorati
+- ✅ Output strutturato e leggibile
+- ✅ Navigazione intuitiva ottimizzata
+
+#### 🔧 Miglioramenti Tecnici
+- ✅ Compatibilità Bash 3.x/4.x (sostituzione mapfile)
+- ✅ Supporto multi-piattaforma (macOS/Linux)
+- ✅ Gestione errori robusta con fallback
+- ✅ Logging centralizzato in `mycert.log`
+
+### 📋 Nuovi Parametri da Linea di Comando
+- ✅ `-s`: Controllo scadenze certificati
+- ✅ `-b`: Dashboard certificati interattiva
+- ✅ `-v <nome>`: Verifica certificato specifico
+- ✅ `-h`: Help esteso con esempi
+
+### 📁 Nuovi File
+- ✅ `docs/features-v2.md`: Documentazione completa nuove funzionalità
+- ✅ `mycert.log`: File di log per operazioni e eventi
+
+### 🔄 Funzioni Aggiornate
+- ✅ `rinnovaCertificato()`: Implementazione completa con backup
+- ✅ `eliminaCertificato()`: Implementazione sicura con conferme
+- ✅ `menu()`: Aggiornato con nuove opzioni
+- ✅ `informazioni()`: Aggiornato per v2.0.0
+
+### 🆕 Nuove Funzioni
+- ✅ `controllaScadenze()`: Controllo automatico scadenze
+- ✅ `mostraRisultatiScadenze()`: Visualizzazione risultati
+- ✅ `dashboardCertificati()`: Dashboard interattiva
+- ✅ `inviaNotifica()`: Sistema notifiche desktop
+- ✅ `configuraCron()`: Setup automatico cron
+- ✅ `backupCertificati()`: Sistema backup completo
+
+## [Unreleased] - v3.0.0-dev
+
+### 🎯 Pianificato per v3.0.0
 - Template per certificati predefiniti
 - Cache per migliorare le performance
 - Operazioni parallele per controlli multipli
 - Configurazione avanzata con profili
-- Audit logging per operazioni sensibili
 - Recovery automatico da backup
 - Test suite completa
 - Documentazione tecnica estesa
-
-### ✨ Nuove Funzionalità Pianificate
-- **Controllo Scadenze**: Monitoraggio automatico con soglie configurabili
-- **Dashboard Certificati**: Panoramica completa con statistiche
-- **Notifiche Multi-canale**: Desktop, email, Slack, webhook
-- **Backup Intelligente**: Backup automatico con encryption
-- **Template System**: Template predefiniti per casi d'uso comuni
-- **Plugin Architecture**: Sistema estendibile per integrazioni
-- **Configurazione Avanzata**: Profili multipli e configurazione centralizzata
-- **Performance**: Cache e operazioni parallele
-- **Sicurezza**: Validazione avanzata e audit logging
-- **Recovery**: Ripristino automatico da backup
-
-### 🔧 Miglioramenti Pianificati
-- Refactoring in moduli separati per manutenibilità
-- Interfaccia utente più intuitiva con feedback visivo
-- Gestione errori robusta con rollback automatico
-- Validazione input più rigorosa
-- Logging strutturato con livelli
-- Documentazione completa per sviluppatori
-- Test automatizzati per CI/CD
-
-### 🛡️ Sicurezza Pianificata
+- Plugin per integrazione con web server
+- Sistema di hook personalizzabili
+- Email alerts per amministratori
+- Webhook per integrazioni esterne
+- API REST per integrazioni
 - Encryption delle chiavi private a riposo
-- Validazione rigorosa dei nomi dominio
-- Audit trail delle operazioni critiche
-- Permessi file più restrittivi
 - Controllo accesso basato su ruoli
 
 ## [1.0.0] - 2023-09-22
