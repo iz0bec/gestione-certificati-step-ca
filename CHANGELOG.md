@@ -5,11 +5,12 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - 2024-12-19 🚀
+## [2.1.0] - 2024-12-19 🚀 {a }
 
 ### ✨ Nuove Funzionalità
 
 #### 🔧 Configurazione Astratta e Portabilità Cross-Ambiente
+
 - **Rilevamento Automatico Provisioner JWK**: Funzione `getJWKProvisioner()` per rilevamento automatico provisioner disponibili
 - **Rilevamento Automatico Password CA**: Controllo automatico percorsi standard per password CA
 - **Esclusione Directory Backup**: I controlli ricorsivi escludono automaticamente le directory `*/backup*`
@@ -18,11 +19,13 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Eliminazione Hardcoding**: Rimossi tutti i riferimenti hardcoded a configurazioni specifiche
 
 #### 🎯 Miglioramenti Dashboard e Interfaccia
+
 - **Dashboard Migliorata**: Interfaccia più pulita e informativa
 - **Controlli Scadenze Ottimizzati**: Esclusione automatica backup dai controlli ricorsivi
 - **Gestione Errori Avanzata**: Migliore handling degli errori di configurazione
 
 ### 🔧 Modifiche Tecniche
+
 - **Aggiornamento 22 Script**: Tutti gli script `rigenera-certificato.sh` aggiornati con template unificato
 - **Funzioni Dinamiche**: `nuovoCertificato`, `rigeneraCertificatiScaduti`, `rigenera_certificato` ora utilizzano configurazione dinamica
 - **Compatibilità Retroattiva**: Mantenimento compatibilità con configurazioni esistenti
@@ -32,6 +35,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ### ✨ Nuove Funzionalità
 
 #### 🔑 Password CA Automatica
+
 - **Funzione**: `configuaPasswordCA()` - Configurazione password CA per automazione
 - **Sicurezza**: Salvataggio password in file protetto con chmod 600
 - **Automazione**: Eliminazione richiesta password interattiva
@@ -40,6 +44,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Menu**: Opzione 11 per configurazione password CA
 
 #### 🔧 Template Script Unificato
+
 - **Funzione**: `creaTemplateScript()` - Generazione script standardizzato
 - **Nome Standard**: `cert-manager.sh` per tutti i certificati
 - **Funzionalità Complete**: Rigenerazione, backup, verifica, info
@@ -49,6 +54,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Compatibilità**: Mantenimento script legacy `generacertificato.sh`
 
 #### 🔄 Aggiornamento Script Esistenti
+
 - **Funzione**: `aggiornaScriptEsistenti()` - Aggiornamento certificati esistenti
 - **Scansione Automatica**: Rilevamento tutti i certificati presenti
 - **Estrazione SAN**: Recupero parametri da certificati esistenti
@@ -58,6 +64,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Menu**: Opzione 12 per aggiornamento script
 
 #### 🔄 Rigenerazione Automatica Migliorata
+
 - **Password Automatica**: Integrazione con sistema password CA
 - **Template Aggiornato**: Creazione script unificato dopo rigenerazione
 - **Estrazione SAN**: Recupero automatico parametri da certificati esistenti
@@ -65,6 +72,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Logging Avanzato**: Registrazione dettagliata operazioni
 
 ### 🔧 Miglioramenti
+
 - **Menu Aggiornato**: Nuove opzioni 11 e 12 per gestione avanzata
 - **Versione**: Aggiornamento a v2.0.1 in tutto il sistema
 - **Informazioni**: Stato configurazione password CA in sezione info
@@ -72,6 +80,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Sicurezza**: Gestione sicura password CA con permessi 600
 
 ### 📋 Aggiornamenti Documentazione
+
 - Aggiornata sezione informazioni con nuove funzionalità v2.0.1
 - Documentazione configurazione password CA automatica
 - Istruzioni utilizzo template script unificato
@@ -84,6 +93,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ### 🚀 Nuove Funzionalità Implementate
 
 #### 🔄 Controllo Automatico Scadenze
+
 - ✅ Verifica automatica date di scadenza certificati
 - ✅ Soglie configurabili (critica: 7 giorni, warning: 30 giorni)
 - ✅ Notifiche desktop per certificati in scadenza (macOS/Linux)
@@ -92,6 +102,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - ✅ Parametro `-s` per controllo da linea di comando
 
 #### 📊 Dashboard Avanzata
+
 - ✅ Vista tabellare di tutti i certificati con dialog
 - ✅ Indicatori visivi di stato (🔴 scaduto, 🟠 critico, 🟡 warning, 🟢 valido)
 - ✅ Informazioni dettagliate per ogni certificato selezionato
@@ -99,6 +110,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - ✅ Parametro `-b` per dashboard da linea di comando
 
 #### 🔄 Rinnovo Certificati Avanzato
+
 - ✅ Selezione intelligente con indicatori di stato
 - ✅ Backup automatico prima del rinnovo
 - ✅ Recupero comando originale da `generacertificato.sh`
@@ -106,24 +118,28 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - ✅ Logging completo delle operazioni
 
 #### 🗑️ Eliminazione Sicura
+
 - ✅ Conferma multipla prima dell'eliminazione
 - ✅ Visualizzazione dettagli certificato
 - ✅ Avvisi chiari sull'irreversibilità
 - ✅ Feedback operazioni
 
 #### 🔔 Sistema di Notifiche
+
 - ✅ Notifiche desktop native (macOS con osascript, Linux con notify-send)
 - ✅ Messaggi contestuali per certificati scaduti/critici
 - ✅ Integrazione con logging system
 - ✅ Configurazione soglie personalizzate
 
 #### 🔧 Configurazione Cron Automatica
+
 - ✅ Setup guidato job cron per controlli giornalieri
 - ✅ Gestione conflitti con job esistenti
 - ✅ Istruzioni per configurazione manuale
 - ✅ Esecuzione automatica alle 9:00 ogni giorno
 
 #### 💾 Sistema di Backup Completo
+
 - ✅ Backup timestampato di tutti i certificati
 - ✅ Preservazione struttura directory originale
 - ✅ File informativo con istruzioni di restore
@@ -131,34 +147,40 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - ✅ Statistiche certificati salvati
 
 #### 🎨 Interfaccia Utente Migliorata
+
 - ✅ Menu modernizzato con emoji e descrizioni
 - ✅ Feedback visivo con indicatori colorati
 - ✅ Output strutturato e leggibile
 - ✅ Navigazione intuitiva ottimizzata
 
 #### 🔧 Miglioramenti Tecnici
+
 - ✅ Compatibilità Bash 3.x/4.x (sostituzione mapfile)
 - ✅ Supporto multi-piattaforma (macOS/Linux)
 - ✅ Gestione errori robusta con fallback
 - ✅ Logging centralizzato in `mycert.log`
 
 ### 📋 Nuovi Parametri da Linea di Comando
+
 - ✅ `-s`: Controllo scadenze certificati
 - ✅ `-b`: Dashboard certificati interattiva
 - ✅ `-v <nome>`: Verifica certificato specifico
 - ✅ `-h`: Help esteso con esempi
 
 ### 📁 Nuovi File
+
 - ✅ `docs/features-v2.md`: Documentazione completa nuove funzionalità
 - ✅ `mycert.log`: File di log per operazioni e eventi
 
 ### 🔄 Funzioni Aggiornate
+
 - ✅ `rinnovaCertificato()`: Implementazione completa con backup
 - ✅ `eliminaCertificato()`: Implementazione sicura con conferme
 - ✅ `menu()`: Aggiornato con nuove opzioni
 - ✅ `informazioni()`: Aggiornato per v2.0.0
 
 ### 🆕 Nuove Funzioni
+
 - ✅ `controllaScadenze()`: Controllo automatico scadenze
 - ✅ `mostraRisultatiScadenze()`: Visualizzazione risultati
 - ✅ `dashboardCertificati()`: Dashboard interattiva
@@ -169,6 +191,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ## [Unreleased] - v3.0.0-dev
 
 ### 🎯 Pianificato per v3.0.0
+
 - Template per certificati predefiniti
 - Cache per migliorare le performance
 - Operazioni parallele per controlli multipli
@@ -187,6 +210,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ## [1.0.0] - 2023-09-22
 
 ### ✨ Funzionalità Iniziali
+
 - **Creazione Certificati**: Generazione certificati SSL tramite Step CA
 - **Subject Alternative Names**: Supporto per domini multipli
 - **Interfaccia Dialog**: Menu interattivi user-friendly
@@ -196,12 +220,14 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Gestione Step CA**: Integrazione completa con SmallStep CA
 
 ### 📁 Struttura Progetto
+
 - Script principale `certificati.sh`
 - Directory organizzata per certificati
 - Script di generazione personalizzati
 - Documentazione base
 
 ### 🎯 Funzionalità Core v1.0.0
+
 - ✅ Nuovo certificato con SAN multipli
 - ✅ Verifica certificati esistenti
 - ✅ Menu interattivo con dialog
@@ -213,6 +239,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - ✅ Help e informazioni
 
 ### 🔧 Caratteristiche Tecniche v1.0.0
+
 - **Linguaggio**: Bash 4.0+
 - **Dipendenze**: Step CLI, dialog
 - **Compatibilità**: Linux, macOS
@@ -220,6 +247,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - **Configurazione**: Variabili in-script
 
 ### 📋 Limitazioni v1.0.0
+
 - ⚠️ Funzioni rinnovo e eliminazione non implementate
 - ⚠️ Nessun controllo scadenze automatico
 - ⚠️ Configurazione limitata
@@ -230,6 +258,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ## [0.9.0] - 2023-09-04 (Pre-release)
 
 ### 🚧 Sviluppo Iniziale
+
 - Prototipo base per gestione certificati
 - Integrazione iniziale con Step CA
 - Interfaccia dialog sperimentale
@@ -240,6 +269,7 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ## [1.0.0] - 2023-08-26 🎉
 
 ### ✨ Release Iniziale
+
 - **Prima Versione**: Prima versione funzionante dello script `nuovo-certificato.sh`
 - **Funzionalità Base**: Creazione e gestione certificati Step CA
 - **Script Fondamentali**: Implementazione script base per gestione certificati
@@ -250,17 +280,20 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 ## 🏷️ Convenzioni Versioning
 
 ### Semantic Versioning
+
 - **MAJOR** (X.0.0): Cambiamenti incompatibili
 - **MINOR** (0.X.0): Nuove funzionalità compatibili
 - **PATCH** (0.0.X): Bug fix compatibili
 
 ### Etichette Sviluppo
+
 - **alpha**: Versione molto instabile, solo per test interni
 - **beta**: Versione instabile, per test pubblici
 - **rc**: Release candidate, quasi pronta per produzione
 - **dev**: Versione di sviluppo attiva
 
 ### Branch Strategy
+
 - **main**: Versione stabile di produzione
 - **develop-vX.X.X**: Sviluppo nuove versioni
 - **feature/nome**: Sviluppo singole funzionalità
