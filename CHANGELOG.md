@@ -5,7 +5,29 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.1] - $(date +%Y-%m-%d) 🔑
+## [2.1.0] - 2024-12-19 🚀
+
+### ✨ Nuove Funzionalità
+
+#### 🔧 Configurazione Astratta e Portabilità Cross-Ambiente
+- **Rilevamento Automatico Provisioner JWK**: Funzione `getJWKProvisioner()` per rilevamento automatico provisioner disponibili
+- **Rilevamento Automatico Password CA**: Controllo automatico percorsi standard per password CA
+- **Esclusione Directory Backup**: I controlli ricorsivi escludono automaticamente le directory `*/backup*`
+- **Template Script Unificato**: Tutti i certificati utilizzano lo stesso template portabile
+- **Portabilità Completa**: Script funziona su qualsiasi ambiente Step CA configurato senza modifiche manuali
+- **Eliminazione Hardcoding**: Rimossi tutti i riferimenti hardcoded a configurazioni specifiche
+
+#### 🎯 Miglioramenti Dashboard e Interfaccia
+- **Dashboard Migliorata**: Interfaccia più pulita e informativa
+- **Controlli Scadenze Ottimizzati**: Esclusione automatica backup dai controlli ricorsivi
+- **Gestione Errori Avanzata**: Migliore handling degli errori di configurazione
+
+### 🔧 Modifiche Tecniche
+- **Aggiornamento 22 Script**: Tutti gli script `rigenera-certificato.sh` aggiornati con template unificato
+- **Funzioni Dinamiche**: `nuovoCertificato`, `rigeneraCertificatiScaduti`, `rigenera_certificato` ora utilizzano configurazione dinamica
+- **Compatibilità Retroattiva**: Mantenimento compatibilità con configurazioni esistenti
+
+## [2.0.1] - 2024-12-19 🔑
 
 ### ✨ Nuove Funzionalità
 
@@ -212,6 +234,16 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 - Integrazione iniziale con Step CA
 - Interfaccia dialog sperimentale
 - Test funzionalità core
+
+---
+
+## [1.0.0] - 2023-08-26 🎉
+
+### ✨ Release Iniziale
+- **Prima Versione**: Prima versione funzionante dello script `nuovo-certificato.sh`
+- **Funzionalità Base**: Creazione e gestione certificati Step CA
+- **Script Fondamentali**: Implementazione script base per gestione certificati
+- **Struttura Progetto**: Definizione struttura iniziale del progetto
 
 ---
 
