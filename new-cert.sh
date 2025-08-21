@@ -1,0 +1,1 @@
+certificati.sh
