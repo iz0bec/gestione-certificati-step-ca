@@ -5,6 +5,35 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-11-12 🖥️
+
+### ✨ Novità
+
+- **Interfaccia gum** al posto di `dialog` in `certificati.sh` (con menu testuali di riserva se gum manca)
+- **Applicazione desktop in Rust** (`desktop/`, egui) per macOS, Linux e Windows: elenco con stato e
+  scadenze, nuovo, rinnovo, rigenerazione, rigenerazione scaduti, eliminazione, backup, impostazioni
+- **File di configurazione condiviso** `~/.config/mycert/config` (`%APPDATA%\mycert\config` su Windows),
+  con override tramite variabili `MYCERT_*`
+- Nuove opzioni: `-R <nome>` (rinnovo con `step ca renew`), `-l` (elenco testuale), `-d` (localhost) ora implementato,
+  `-n nome san...` non interattivo
+- Eliminazione recuperabile in `certs/_eliminati/`
+
+### 🐛 Correzioni
+
+- Ricreare un certificato esistente cancellava cartella, certificato e chiave **prima** dell'emissione:
+  se step falliva si perdeva tutto. Ora si emette in una cartella temporanea e si sostituisce (con backup) solo a buon fine
+- Eliminato `eval` sui comandi costruiti con i nomi inseriti dall'utente; nomi e SAN vengono validati
+- Un nome alternativo lasciato vuoto produceva `--san cert.pem` rompendo il comando
+- Voce di menu "Controllo automatico (cron)" non funzionante (`configuraCron` vs `configuracron`)
+- La rigenerazione dei certificati scaduti senza script perdeva le SAN e usava il nome della cartella come CN
+- Lo script modificava se stesso (`sed -i ... "$0"`) creando `certificati.sh.bak`
+- `local` fuori da una funzione nello script `rigenera-certificato.sh` generato
+- Il job cron usava `$PWD/certificati.sh` e apriva una finestra `dialog` senza terminale; ora usa il percorso reale e,
+  senza terminale, stampa il riepilogo e invia la notifica
+- Date di scadenza lette male con locale non inglese (`LC_ALL=C`)
+- Conteggio errato degli array (`${#array}`) e nomi con spazi spezzati da `find` non quotato
+- Due backup nello stesso secondo finivano nella stessa cartella
+
 ## [2.1.0] - 2024-12-19 🚀 {a }
 
 ### ✨ Nuove Funzionalità

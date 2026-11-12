@@ -12,8 +12,8 @@ Questa guida ti accompagnerà nell'installazione e configurazione di **MyCert** 
 ### Dipendenze Richieste
 - **Bash**: 4.0 o superiore
 - **Step CLI**: Client per SmallStep CA
-- **dialog**: Interfaccia utente testuale
-- **jq**: Parser JSON per funzionalità avanzate
+- **gum**: Interfaccia utente nel terminale (https://github.com/charmbracelet/gum)
+- **openssl**: lettura di nomi e scadenze dei certificati
 - **Git**: Per clonare il repository
 
 ## 🚀 Installazione Rapida
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/iz0bec/mycert/main/install.sh | bas
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 # Installa dipendenze
-brew install step dialog jq git
+brew install step gum git
 ```
 
 **Ubuntu/Debian**
@@ -44,7 +44,7 @@ brew install step dialog jq git
 sudo apt update
 
 # Installa dipendenze base
-sudo apt install -y dialog jq git curl
+sudo apt install -y git curl   # gum: https://github.com/charmbracelet/gum#installation
 
 # Installa Step CLI
 wget https://dl.step.sm/gh-release/cli/docs-cli-install/v0.25.0/step-cli_0.25.0_amd64.deb
@@ -54,10 +54,10 @@ sudo dpkg -i step-cli_0.25.0_amd64.deb
 **CentOS/RHEL/Fedora**
 ```bash
 # CentOS/RHEL
-sudo yum install -y dialog jq git curl
+sudo yum install -y git curl
 
 # Fedora
-sudo dnf install -y dialog jq git curl
+sudo dnf install -y git curl
 
 # Installa Step CLI
 wget https://dl.step.sm/gh-release/cli/docs-cli-install/v0.25.0/step-cli_0.25.0_amd64.rpm
@@ -67,10 +67,10 @@ sudo rpm -i step-cli_0.25.0_amd64.rpm
 **Arch Linux**
 ```bash
 # Installa da AUR
-yay -S step-cli dialog jq git
+yay -S step-cli gum git
 
 # O con pacman per dipendenze disponibili
-sudo pacman -S dialog jq git
+sudo pacman -S gum git
 ```
 
 #### 2. Clone del Repository
@@ -188,7 +188,7 @@ chmod 755 "$HOME/ssl-certificates"
 echo "Verifica installazione MyCert..."
 
 # Controlla dipendenze
-commands=("step" "dialog" "jq" "git")
+commands=("step" "gum" "openssl" "git")
 for cmd in "${commands[@]}"; do
     if command -v "$cmd" >/dev/null 2>&1; then
         echo "✅ $cmd: installato"
@@ -264,12 +264,11 @@ export PATH="$PATH:/usr/local/bin"
 echo 'export PATH="$PATH:/usr/local/bin"' >> ~/.bashrc
 ```
 
-**Errore: "dialog: command not found"**
+**Errore: "gum: command not found"**
 ```bash
-# Installa dialog
-sudo apt install dialog  # Ubuntu/Debian
-brew install dialog       # macOS
-sudo yum install dialog   # CentOS/RHEL
+# Installa gum (senza gum lo script funziona con menu testuali)
+brew install gum       # macOS
+# Linux: https://github.com/charmbracelet/gum#installation
 ```
 
 **Errore: "Permission denied"**

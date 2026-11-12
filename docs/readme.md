@@ -1,3 +1,5 @@
+> **Nota:** documento storico della v2 (interfaccia `dialog`). Per la v3 vedi [readme.md](../readme.md) e [CHANGELOG.md](../CHANGELOG.md).
+
 # Documentazione Tecnica MyCert
 
 Documentazione completa per sviluppatori e utenti avanzati di **MyCert** - Sistema di gestione certificati SSL con Step CA.

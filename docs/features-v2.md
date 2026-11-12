@@ -1,3 +1,5 @@
+> **Nota:** documento storico della v2 (interfaccia `dialog`). Per la v3 vedi [readme.md](../readme.md) e [CHANGELOG.md](../CHANGELOG.md).
+
 # MyCert v2.0.0 - Nuove Funzionalità
 
 ## 🎯 Panoramica

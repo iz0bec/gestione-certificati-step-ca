@@ -1,241 +1,134 @@
 # MyCert - Gestione Certificati SSL con Step CA
 
-[![Version](https://img.shields.io/badge/version-v2.0.0--dev-blue.svg)](https://github.com/iz0bec/mycert)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Shell](https://img.shields.io/badge/shell-bash-orange.svg)](https://www.gnu.org/software/bash/)
+[![Version](https://img.shields.io/badge/version-v3.0.0-blue.svg)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-green.svg)](LICENSE)
 
-**MyCert** è un'utility bash avanzata per la gestione completa di certificati SSL digitali tramite [SmallStep CA](https://smallstep.com/certificates/) con interfaccia utente intuitiva basata su `dialog`.
+**MyCert** gestisce i certificati SSL emessi dalla propria [SmallStep CA](https://smallstep.com/certificates/).
+È composto da due strumenti che lavorano sulla stessa cartella e sulla stessa configurazione:
 
-## 🚀 Caratteristiche Principali
+- **`certificati.sh`**: interfaccia da terminale basata su [gum](https://github.com/charmbracelet/gum) (macOS, Linux)
+- **MyCert desktop** (`desktop/`): applicazione grafica in Rust (macOS, Linux, Windows)
 
-- **Interfaccia Grafica TUI**: Menu interattivi con `dialog`
-- **Gestione Completa**: Creazione, verifica, rinnovo ed eliminazione certificati
-- **Controllo Scadenze**: Monitoraggio automatico e notifiche
-- **Subject Alternative Names**: Supporto per domini multipli
-- **Organizzazione Automatica**: Struttura directory ordinata
-- **Backup e Sicurezza**: Gestione sicura delle chiavi private
+## Funzionalità
 
-## 📋 Prerequisiti
+- Nuovo certificato con nomi alternativi (SAN, anche IP) e durata facoltativa
+- Verifica, rinnovo (`step ca renew`) e rigenerazione con gli stessi nomi
+- Controllo scadenze con soglie (critica/warning), dashboard, notifiche desktop
+- Rigenerazione in blocco dei certificati scaduti
+- Backup automatico prima di ogni sostituzione e backup completo
+- Eliminazione recuperabile (la cartella viene spostata in `certs/_eliminati/`)
+- Password CA salvata (facoltativa) per la rigenerazione senza intervento
+- Script `rigenera-certificato.sh` autonomo in ogni cartella certificato
+- Controllo giornaliero via cron
 
-- **Bash** 4.0+
-- **Step CLI** - [Guida installazione](https://smallstep.com/docs/step-cli/installation/)
-- **dialog** - Interfaccia utente testuale
-- **jq** - Parser JSON (per funzionalità avanzate)
+Se l'emissione fallisce (password errata, CA non raggiungibile…) il certificato esistente non viene toccato.
 
-### Installazione Dipendenze
+## Prerequisiti
+
+- **step** CLI configurata verso la CA ([installazione](https://smallstep.com/docs/step-cli/installation/))
+- **gum** per l'interfaccia del terminale (senza gum lo script usa menu testuali)
+- **openssl** (lettura di nomi e scadenze)
 
 ```bash
 # macOS
-brew install step dialog jq
+brew install step gum
 
-# Ubuntu/Debian
-sudo apt-get install step-cli dialog jq
-
-# CentOS/RHEL
-sudo yum install step-cli dialog jq
+# Debian/Ubuntu: step-cli dal pacchetto Smallstep, gum dal repository Charm
+#   https://smallstep.com/docs/step-cli/installation/
+#   https://github.com/charmbracelet/gum#installation
 ```
 
-## 🛠️ Installazione
+Collegamento alla CA:
 
 ```bash
-# Clona il repository
-git clone https://github.com/iz0bec/mycert.git
-cd mycert
-
-# Rendi eseguibile lo script
-chmod +x certificati.sh
-
-# Crea link simbolico (opzionale)
-sudo ln -s $(pwd)/certificati.sh /usr/local/bin/mycert
+step ca bootstrap --ca-url https://ca.iz0bec.loc --fingerprint <fingerprint della CA> --install
+step ca health   # deve rispondere: ok
 ```
 
-## 📖 Utilizzo
-
-### Modalità Interattiva
+## Script da terminale
 
 ```bash
-./certificati.sh
+./certificati.sh            # menu interattivo
 ```
 
-Avvia il menu principale con le seguenti opzioni:
+| Opzione | Descrizione |
+|---|---|
+| `-n [nome [san ...]]` | nuovo certificato (senza nome: guidato) |
+| `-d` | certificato `localhost` (SAN: localhost, localhost.iz0bec.loc, 127.0.0.1) |
+| `-v [nome]` / `-V` | verifica un certificato / localhost |
+| `-R <nome>` | rinnova un certificato (se scaduto propone la rigenerazione) |
+| `-r` | rigenera tutti i certificati scaduti |
+| `-s` | controllo scadenze (senza terminale: testo + notifica, per cron) |
+| `-b` | dashboard |
+| `-l` | elenco con scadenze (testo) |
+| `-h` | aiuto e configurazione attuale |
 
-1. **Nuovo certificato** - Crea un nuovo certificato SSL
-2. **Verifica certificato** - Ispeziona certificati esistenti
-3. **Rinnova certificato** - Rinnova certificati in scadenza
-4. **Elimina certificato** - Rimuove certificati non necessari
-5. **🕒 Controllo scadenze** - Verifica stato di tutti i certificati
-6. **📊 Dashboard certificati** - Panoramica completa
-7. **Informazioni** - Guida e documentazione
+I nomi senza punto ricevono il dominio di default: `./certificati.sh -n pippo www.pippo.iz0bec.loc 10.0.0.5`
+crea `pippo.iz0bec.loc`.
 
-### Modalità Linea di Comando
+Installazione nel PATH (facoltativa): `ln -s "$PWD/certificati.sh" ~/.bin/certificati.sh`
+
+## Applicazione desktop
+
+Richiede [Rust](https://rustup.rs/) per la compilazione; `step` deve essere installato sul computer.
 
 ```bash
-# Aiuto
-./certificati.sh -h
-
-# Nuovo certificato interattivo
-./certificati.sh -n
-
-# Verifica certificato localhost
-./certificati.sh -V
-
-# Verifica certificato specifico
-./certificati.sh -v nome.dominio.com
-
-# Genera certificato di default
-./certificati.sh -d
-
-# Controllo scadenze automatico
-./certificati.sh --check-expiry
+cd desktop
+cargo run --release              # avvia
+cargo build --release            # eseguibile in desktop/target/release/mycert-desktop(.exe)
+cargo test                       # test
 ```
 
-## 📁 Struttura Directory
+La compilazione va fatta su ciascun sistema operativo (macOS, Linux, Windows).
+Su Linux servono le librerie di sviluppo per X11/Wayland, per esempio su Debian/Ubuntu:
+`sudo apt install libxkbcommon-dev libgl1-mesa-dev libx11-dev libwayland-dev`.
+
+L'app mostra tutti i certificati con stato e scadenza, permette di emettere, rinnovare, rigenerare,
+eliminare e fare il backup. Se la password della CA non è salvata la chiede quando serve
+(e può ricordarla fino alla chiusura o salvarla). Se `step` non viene trovato automaticamente
+(capita su macOS avviando l'app dal Finder) se ne indica il percorso nelle Impostazioni.
+
+## Configurazione
+
+File condiviso da script e app (`CHIAVE=valore`):
+
+- macOS/Linux: `~/.config/mycert/config`
+- Windows: `%APPDATA%\mycert\config`
+
+```ini
+CERTS_DIR=~/sviluppo/mycert/certs
+PASSWORD_FILE=~/.step/ca-password.txt
+# vuoto = primo provisioner JWK della CA
+PROVISIONER=
+DOMINIO=iz0bec.loc
+SOGLIA_CRITICA=7
+SOGLIA_WARNING=30
+# solo app desktop: percorso di step, vuoto = automatico
+STEP_BIN=
+```
+
+I commenti vanno su righe separate (`#` a inizio riga).
+
+Ogni chiave si può forzare con la variabile d'ambiente `MYCERT_<CHIAVE>` (es. `MYCERT_CERTS_DIR`).
+
+## Struttura della cartella certificati
 
 ```
-~/sviluppo/certs/
-├── esempio.com/
-│   ├── cert.pem              # Certificato pubblico
-│   ├── key.pem               # Chiave privata
-│   └── generacertificato.sh  # Script di generazione
-├── api.esempio.com/
+certs/
+├── app.iz0bec.loc/
 │   ├── cert.pem
-│   ├── key.pem
-│   └── generacertificato.sh
-└── localhost/
-    ├── cert.pem
-    ├── key.pem
-    └── generacertificato.sh
+│   ├── key.pem                  # permessi 600
+│   ├── rigenera-certificato.sh  # ./rigenera-certificato.sh [rigenera|info|help]
+│   └── backup_AAAAMMGG_HHMMSS/  # copia precedente a ogni sostituzione
+├── backup_completo_AAAAMMGG_HHMMSS/
+├── _eliminati/
+└── mycert.log
 ```
 
-## 🔧 Configurazione
+## Documentazione
 
-### Variabili Personalizzabili
+- [Changelog](CHANGELOG.md)
+- [Guida installazione](docs/install.md)
+- [Wiki](https://wiki.iz0bec.info)
 
-Modifica le variabili in testa al file `certificati.sh`:
-
-```bash
-# Path dei certificati (default: $HOME/sviluppo/certs)
-PATHCERTIFICATI="$HOME/ssl-certificates"
-
-# Titolo interfaccia
-BACKTITLE="My Custom CA Manager"
-```
-
-### Configurazione Step CA
-
-Assicurati che Step CA sia configurato:
-
-```bash
-# Inizializza Step CA (se necessario)
-step ca init
-
-# Verifica configurazione
-step ca health
-```
-
-## 🕒 Monitoraggio Scadenze
-
-### Controllo Manuale
-
-```bash
-# Controllo completo
-./certificati.sh --check-expiry
-
-# Dashboard dettagliata
-./certificati.sh --dashboard
-```
-
-### Automazione con Cron
-
-```bash
-# Aggiungi a crontab per controllo giornaliero
-crontab -e
-
-# Controllo giornaliero alle 9:00
-0 9 * * * /path/to/certificati.sh --check-expiry
-
-# Report settimanale il lunedì
-0 9 * * 1 /path/to/certificati.sh --weekly-report
-```
-
-## 🔐 Sicurezza
-
-- **Chiavi Private**: Memorizzate con permessi 600
-- **Directory**: Accesso limitato all'utente proprietario
-- **Backup**: Backup automatico prima di operazioni critiche
-- **Audit**: Log delle operazioni sensibili
-
-## 🐛 Risoluzione Problemi
-
-### Errori Comuni
-
-**Step CLI non trovato**
-```bash
-# Verifica installazione
-which step
-
-# Installa se mancante
-brew install step  # macOS
-```
-
-**Permessi directory**
-```bash
-# Correggi permessi
-chmod 755 ~/sviluppo/certs
-chmod 600 ~/sviluppo/certs/*/key.pem
-```
-
-**Dialog non disponibile**
-```bash
-# Installa dialog
-sudo apt-get install dialog  # Ubuntu
-brew install dialog          # macOS
-```
-
-## 📚 Documentazione
-
-- [Guida Installazione](docs/install.md)
-- [Documentazione Completa](docs/readme.md)
-- [Wiki del Progetto](https://wiki.iz0bec.info)
-
-## 🤝 Contribuire
-
-1. Fork del progetto
-2. Crea un branch per la feature (`git checkout -b feature/nuova-funzionalita`)
-3. Commit delle modifiche (`git commit -am 'Aggiunge nuova funzionalità'`)
-4. Push del branch (`git push origin feature/nuova-funzionalita`)
-5. Apri una Pull Request
-
-## 📝 Changelog
-
-### v2.0.0-dev (In Sviluppo)
-- ✨ Controllo automatico scadenze certificati
-- 📊 Dashboard avanzata con stato certificati
-- 🔔 Sistema di notifiche desktop
-- 🛡️ Miglioramenti sicurezza e validazione
-- 📱 Interfaccia utente migliorata
-- 🔄 Sistema di backup automatico
-
-### v1.0.0 (Stabile)
-- 🎉 Release iniziale
-- ✅ Creazione certificati con SAN
-- 🔍 Verifica certificati esistenti
-- 📁 Organizzazione automatica directory
-- 🖥️ Interfaccia dialog interattiva
-
-## 📄 Licenza
-
-Questo progetto è rilasciato sotto licenza MIT. Vedi il file [LICENSE](LICENSE) per i dettagli.
-
-## 👨‍💻 Autore
-
-**Bartolomeo SANTORO (IZ0BEC)**
-- 📧 Email: info@iz0bec.info
-- 🌐 Website: [https://www.iz0bec.info](https://www.iz0bec.info)
-- 📻 Callsign: IZ0BEC
-
----
-
-**73 de Bartolomeo** 📡
-
-*Per supporto e documentazione aggiuntiva, visita [wiki.iz0bec.info](https://wiki.iz0bec.info)*
+📡 73 de IZ0BEC
