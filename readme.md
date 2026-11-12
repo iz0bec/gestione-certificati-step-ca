@@ -70,23 +70,39 @@ Installazione nel PATH (facoltativa): `ln -s "$PWD/certificati.sh" ~/.bin/certif
 
 ## Applicazione desktop
 
-Richiede [Rust](https://rustup.rs/) per la compilazione; `step` deve essere installato sul computer.
+Applicazione [Tauri 2](https://tauri.app): backend in Rust, interfaccia HTML/CSS/JS (in `desktop/ui/`, senza npm).
+
+- Elenco con stato, nomi alternativi e barra di validità; schede di riepilogo cliccabili come filtro; ricerca (`/`)
+- Pannello di dettaglio: giorni rimanenti, SAN, cartella, dettagli tecnici, Rinnova / Rigenera / Elimina
+- Nuovo certificato guidato (`n`): anteprima del nome, SAN come etichette con suggerimenti, durate predefinite
+- Rigenerazione dei certificati scaduti dall'avviso in alto, backup completo, registro delle operazioni
+- Tema chiaro/scuro/automatico; la password della CA viene chiesta solo se serve (e si può ricordare o salvare)
+
+Requisiti: [Rust](https://rustup.rs/) e `step` installato sul computer.
 
 ```bash
 cd desktop
-cargo run --release              # avvia
-cargo build --release            # eseguibile in desktop/target/release/mycert-desktop(.exe)
-cargo test                       # test
+cargo run                         # avvio in sviluppo
+cargo build --release             # eseguibile in desktop/target/release/mycert-desktop(.exe)
+cargo test                        # test
 ```
 
-La compilazione va fatta su ciascun sistema operativo (macOS, Linux, Windows).
-Su Linux servono le librerie di sviluppo per X11/Wayland, per esempio su Debian/Ubuntu:
-`sudo apt install libxkbcommon-dev libgl1-mesa-dev libx11-dev libwayland-dev`.
+Pacchetti installabili (`.app`/`.dmg`, `.msi`/`.exe`, `.deb`/`.AppImage`) con la CLI di Tauri,
+da eseguire su ciascun sistema operativo:
 
-L'app mostra tutti i certificati con stato e scadenza, permette di emettere, rinnovare, rigenerare,
-eliminare e fare il backup. Se la password della CA non è salvata la chiede quando serve
-(e può ricordarla fino alla chiusura o salvarla). Se `step` non viene trovato automaticamente
-(capita su macOS avviando l'app dal Finder) se ne indica il percorso nelle Impostazioni.
+```bash
+cargo install tauri-cli --version "^2" --locked
+cd desktop && cargo tauri build
+```
+
+Dipendenze di sistema:
+
+- **macOS**: nessuna (usa WebKit di sistema)
+- **Windows 10/11**: WebView2 (già presente; altrimenti lo installa il pacchetto)
+- **Linux** (Debian/Ubuntu): `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev build-essential`
+
+Se `step` non viene trovato automaticamente (capita su macOS avviando l'app dal Finder) se ne indica il
+percorso nelle Impostazioni.
 
 ## Configurazione
 

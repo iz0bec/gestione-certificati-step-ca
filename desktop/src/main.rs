@@ -1,18 +1,32 @@
 //! MyCert desktop — gestione certificati Smallstep CA (macOS, Linux, Windows).
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod app;
 mod certs;
+mod commands;
 mod config;
 mod ops;
 
-fn main() -> eframe::Result {
-    let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("MyCert")
-            .with_inner_size([1180.0, 720.0])
-            .with_min_inner_size([820.0, 480.0]),
-        ..Default::default()
-    };
-    eframe::run_native("MyCert", options, Box::new(|cc| Ok(Box::new(app::MyCertApp::new(cc)))))
+fn main() {
+    tauri::Builder::default()
+        .manage(commands::Sessione::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::stato,
+            commands::ca_health,
+            commands::dettagli,
+            commands::emetti,
+            commands::rigenera,
+            commands::rigenera_scaduti,
+            commands::rinnova,
+            commands::elimina,
+            commands::backup,
+            commands::apri_cartella,
+            commands::salva_config,
+            commands::verifica_step,
+            commands::salva_password,
+            commands::dimentica_password,
+            commands::registro,
+            commands::percorso_log,
+        ])
+        .run(tauri::generate_context!())
+        .expect("errore all'avvio di MyCert");
 }

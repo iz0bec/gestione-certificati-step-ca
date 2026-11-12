@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyCert</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="logo.png" alt="" class="brand-logo">
+        <div>
+          <div class="brand-name">MyCert</div>
+          <div class="brand-sub" id="versione">Smallstep CA</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="certs">
+          <span data-icon="shield"></span><span>Certificati</span><span class="nav-badge" id="badge-certs"></span>
+        </button>
+        <button class="nav-item" data-view="log">
+          <span data-icon="list"></span><span>Registro</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span data-icon="settings"></span><span>Impostazioni</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="ca-card" id="ca-card" title="Stato della CA">
+          <span class="dot" id="ca-dot"></span>
+          <div class="ca-text">
+            <div class="ca-title" id="ca-title">Verifica CA…</div>
+            <div class="ca-sub" id="ca-sub">step ca health</div>
+          </div>
+          <button class="icon-btn" id="ca-retry" title="Verifica di nuovo"><span data-icon="refresh"></span></button>
+        </div>
+        <div class="theme-switch" role="group" aria-label="Tema">
+          <button data-theme-set="light" title="Chiaro"><span data-icon="sun"></span></button>
+          <button data-theme-set="auto" title="Automatico"><span data-icon="monitor"></span></button>
+          <button data-theme-set="dark" title="Scuro"><span data-icon="moon"></span></button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- CERTIFICATI -->
+      <section class="view" id="view-certs">
+        <header class="topbar">
+          <div>
+            <h1>Certificati</h1>
+            <p class="muted mono-path" id="certs-path"></p>
+          </div>
+          <div class="topbar-actions">
+            <label class="search">
+              <span data-icon="search"></span>
+              <input id="search" type="search" placeholder="Cerca per nome o SAN" autocomplete="off" spellcheck="false">
+              <kbd>/</kbd>
+            </label>
+            <button class="btn ghost" id="btn-refresh" title="Aggiorna elenco"><span data-icon="refresh"></span></button>
+            <button class="btn ghost" id="btn-backup" title="Backup completo"><span data-icon="archive"></span><span>Backup</span></button>
+            <button class="btn primary" id="btn-new"><span data-icon="plus"></span><span>Nuovo certificato</span></button>
+          </div>
+        </header>
+
+        <div id="alert"></div>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="list-head">
+          <span>Certificato</span><span>Nomi alternativi</span><span>Validità</span><span></span>
+        </div>
+        <div class="list" id="list"></div>
+      </section>
+
+      <!-- REGISTRO -->
+      <section class="view hidden" id="view-log">
+        <header class="topbar">
+          <div>
+            <h1>Registro</h1>
+            <p class="muted mono-path" id="log-path"></p>
+          </div>
+          <div class="topbar-actions">
+            <button class="btn ghost" id="btn-log-refresh"><span data-icon="refresh"></span><span>Aggiorna</span></button>
+          </div>
+        </header>
+        <div class="card log" id="log"></div>
+      </section>
+
+      <!-- IMPOSTAZIONI -->
+      <section class="view hidden" id="view-settings">
+        <header class="topbar">
+          <div>
+            <h1>Impostazioni</h1>
+            <p class="muted">Condivise con <code>certificati.sh</code> — <span class="mono-path" id="cfg-path"></span></p>
+          </div>
+        </header>
+        <form class="settings" id="settings-form" autocomplete="off">
+          <div class="card">
+            <h2>Cartelle</h2>
+            <label class="field"><span>Cartella dei certificati</span><input name="certs_dir" required spellcheck="false"></label>
+            <label class="field"><span>File della password CA</span><input name="password_file" spellcheck="false">
+              <small id="pw-state"></small></label>
+          </div>
+          <div class="card">
+            <h2>Certificate Authority</h2>
+            <label class="field"><span>Provisioner JWK</span><input name="provisioner" placeholder="automatico (primo provisioner JWK)" spellcheck="false"></label>
+            <label class="field"><span>Dominio di default</span><input name="dominio" required spellcheck="false">
+              <small>Aggiunto ai nomi senza punto: <b>app</b> → <b id="dom-preview">app.iz0bec.loc</b></small></label>
+            <label class="field"><span>Eseguibile step</span><input name="step_bin" placeholder="ricerca automatica" spellcheck="false">
+              <small id="step-state"></small></label>
+          </div>
+          <div class="card">
+            <h2>Avvisi di scadenza</h2>
+            <div class="row2">
+              <label class="field"><span>Critico entro (giorni)</span><input name="soglia_critica" type="number" min="0" required></label>
+              <label class="field"><span>Avviso entro (giorni)</span><input name="soglia_warning" type="number" min="0" required></label>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Password della CA</h2>
+            <p class="muted">Serve per emettere e rigenerare. Se la salvi, la rigenerazione non la chiede più (file con permessi 600).</p>
+            <div class="row-actions">
+              <button type="button" class="btn" id="btn-save-pw"><span data-icon="key"></span><span>Salva password…</span></button>
+              <button type="button" class="btn ghost hidden" id="btn-forget-pw">Dimentica password di sessione</button>
+            </div>
+          </div>
+          <div class="settings-foot">
+            <button type="submit" class="btn primary"><span data-icon="check"></span><span>Salva impostazioni</span></button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <aside class="drawer" id="drawer" aria-hidden="true"></aside>
+  </div>
+
+  <div class="overlay hidden" id="overlay"></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

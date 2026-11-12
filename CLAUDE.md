@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 MyCert gestisce i certificati TLS emessi dalla CA privata **Smallstep** dell'autore (`step-ca`, `https://ca.iz0bec.loc` interna / `https://ca.iz0bec.info` esterna, provisioner JWK `info@iz0bec.info`). UI, messaggi e documentazione sono in italiano. Due front-end condividono la stessa cartella certificati e lo stesso file di configurazione:
 
 - `certificati.sh` — TUI bash con **gum** (fallback su `select`/`read` se gum manca o non c'è un terminale)
-- `desktop/` — app grafica Rust (eframe/egui 0.37) per macOS, Linux, Windows
+- `desktop/` — app desktop **Tauri 2** per macOS, Linux, Windows: backend Rust (`src/`), interfaccia HTML/CSS/JS vanilla in `desktop/ui/` (nessun npm/bundler, `withGlobalTauri`)
 
 Entrambi invocano la CLI `step` come processo esterno: nessuna libreria Smallstep.
 
@@ -22,8 +22,7 @@ cd desktop
 cargo build --release
 cargo test                                       # unit + integrazione con finto step (unix)
 cargo test ciclo_completo                        # un singolo test
-cargo check --target x86_64-pc-windows-msvc      # verifica compilazione Windows (target installato)
-cargo check --target x86_64-unknown-linux-gnu
+cargo tauri build                                # pacchetti (richiede `cargo install tauri-cli --version "^2"`)
 ```
 
 Clippy non è installato nella toolchain (`rustup component add clippy` se serve).
@@ -49,7 +48,10 @@ I flussi interattivi dello script si provano con `NO_GUM=1` e un pty (stdin da p
 - `rigenera-certificato.sh` è generato sia da `creaTemplateScript` (bash) sia da `ops::scrivi_template` (Rust, `CORPO_TEMPLATE`): il corpo dello script è duplicato e va modificato in entrambi.
 - `certificati.sh` deve restare compatibile con **bash 3.2** (macOS): niente `mapfile`, array associativi, `${var,,}`. Le funzioni UI (`scegli`, `chiedi`, `conferma`, `messaggio`) scrivono i prompt su stderr e la risposta su stdout. `scegli` accetta opzioni `etichetta<TAB>valore` (gum `--label-delimiter`).
 - `-s` senza terminale (cron) stampa testo e invia la notifica (osascript / notify-send) invece di aprire la UI.
-- App desktop: le operazioni girano in un thread (`app::esegui`) e tornano via `mpsc`; `step` viene cercato in `STEP_BIN`, `PATH` e percorsi tipici (`config::trova_step`), perché le app avviate dal Finder non ereditano il PATH della shell.
+- App desktop: `src/commands.rs` espone i comandi Tauri (registrati in `main.rs` con `generate_handler!`); quelli che chiamano `step` usano `spawn_blocking`. In JS si invocano con argomenti camelCase (`passwordInserita` → `password_inserita`). Se serve la password e non c'è né file né password di sessione, il comando fallisce con la stringa `PASSWORD_RICHIESTA` e `conPassword()` in `ui/app.js` apre il dialogo e riprova.
+- `step` viene cercato in `STEP_BIN`, `PATH` e percorsi tipici (`config::trova_step`), perché le app avviate dal Finder non ereditano il PATH della shell.
+- L'interfaccia si può provare in un browser con un finto `window.__TAURI__.core.invoke` (nessuna chiamata reale): utile per screenshot con Chrome headless.
+- La compilazione incrociata verso Windows da macOS si ferma in `tauri-winres` (serve `llvm-rc`); Linux richiede le librerie WebKitGTK del target.
 
 ## Note
 

@@ -5,6 +5,21 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-11-12 🎨
+
+### ✨ Novità
+
+- **Nuova interfaccia desktop** basata su Tauri 2 (sostituisce egui): barra laterale, schede di riepilogo
+  usate come filtri, elenco con barra di validità, pannello di dettaglio, creazione guidata con SAN come
+  etichette e suggerimenti, notifiche, registro operazioni, impostazioni, tema chiaro/scuro/automatico,
+  scorciatoie `/` (cerca), `n` (nuovo), `Esc`
+- Icona dell'applicazione
+
+### 🐛 Correzioni
+
+- Un certificato scaduto da meno di un giorno risultava "critico" con 0 giorni: i giorni rimanenti
+  ora sono arrotondati per difetto (script e app)
+
 ## [3.0.0] - 2026-11-12 🖥️
 
 ### ✨ Novità

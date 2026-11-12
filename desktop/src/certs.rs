@@ -4,12 +4,14 @@ use std::fs;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use x509_parser::extensions::GeneralName;
 use x509_parser::pem::parse_x509_pem;
 
 use crate::config::Config;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Stato {
     Scaduto,
     Critico,
@@ -28,19 +30,9 @@ impl Stato {
             Some(_) => Stato::Valido,
         }
     }
-
-    pub fn etichetta(self) -> &'static str {
-        match self {
-            Stato::Scaduto => "SCADUTO",
-            Stato::Critico => "CRITICO",
-            Stato::Warning => "WARNING",
-            Stato::Valido => "VALIDO",
-            Stato::Sconosciuto => "?",
-        }
-    }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CertInfo {
     /// Nome della cartella.
     pub nome: String,
@@ -48,6 +40,8 @@ pub struct CertInfo {
     pub cn: String,
     pub sans: Vec<String>,
     pub issuer: String,
+    /// Inizio validità (timestamp Unix).
+    pub inizio: Option<i64>,
     /// Scadenza (timestamp Unix).
     pub scadenza: Option<i64>,
     pub giorni: Option<i64>,
@@ -59,6 +53,7 @@ pub struct Dati {
     pub cn: String,
     pub sans: Vec<String>,
     pub issuer: String,
+    pub inizio: i64,
     pub scadenza: i64,
 }
 
@@ -109,6 +104,7 @@ pub fn leggi_pem(path: &Path) -> Result<Dati, String> {
         cn,
         sans,
         issuer,
+        inizio: cert.validity().not_before.timestamp(),
         scadenza: cert.validity().not_after.timestamp(),
     })
 }
@@ -117,9 +113,9 @@ pub fn ora() -> i64 {
     time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
-/// Giorni rimanenti, arrotondati come in certificati.sh (divisione intera).
+/// Giorni rimanenti, arrotondati per difetto (scaduto da poche ore = -1), come in certificati.sh.
 pub fn giorni_da(scadenza: i64) -> i64 {
-    (scadenza - ora()) / 86_400
+    (scadenza - ora()).div_euclid(86_400)
 }
 
 fn cartella_ignorata(nome: &str) -> bool {
@@ -155,6 +151,7 @@ fn info(cfg: &Config, nome: String, dir: PathBuf, pem: &Path) -> CertInfo {
                 dir,
                 sans: d.sans,
                 issuer: d.issuer,
+                inizio: Some(d.inizio),
                 scadenza: Some(d.scadenza),
                 giorni,
                 stato: Stato::da_giorni(giorni, cfg),
@@ -167,22 +164,13 @@ fn info(cfg: &Config, nome: String, dir: PathBuf, pem: &Path) -> CertInfo {
             dir,
             sans: vec![],
             issuer: String::new(),
+            inizio: None,
             scadenza: None,
             giorni: None,
             stato: Stato::Sconosciuto,
             errore: Some(e),
         },
     }
-}
-
-pub fn formatta_data(ts: i64) -> String {
-    let fmt = time::macros::format_description!("[day]/[month]/[year] [hour]:[minute]");
-    let dt = time::OffsetDateTime::from_unix_timestamp(ts).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
-    let dt = match time::UtcOffset::current_local_offset() {
-        Ok(off) => dt.to_offset(off),
-        Err(_) => dt,
-    };
-    dt.format(&fmt).unwrap_or_default()
 }
 
 /// Validazione dei nomi come in certificati.sh.

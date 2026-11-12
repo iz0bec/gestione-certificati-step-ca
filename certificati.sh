@@ -273,7 +273,9 @@ formattaData() {
 giorniRimanenti() {
    local fine
    fine=$(certScadenzaEpoch "$1") || return 1
-   echo $(( (fine - $(date +%s)) / 86400 ))
+   local diff=$(( fine - $(date +%s) ))
+   # arrotonda per difetto: scaduto da poche ore = -1 (non 0)
+   if [ "$diff" -lt 0 ]; then echo $(( (diff - 86399) / 86400 )); else echo $(( diff / 86400 )); fi
 }
 
 # statoDaGiorni <giorni> -> SCADUTO|CRITICO|WARNING|VALIDO
