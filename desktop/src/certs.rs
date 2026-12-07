@@ -193,8 +193,8 @@ mod tests {
 
     #[test]
     fn validazione_nomi() {
-        assert!(nome_valido("app.iz0bec.loc"));
-        assert!(nome_valido("*.iz0bec.loc"));
+        assert!(nome_valido("app.iz0bec.lan"));
+        assert!(nome_valido("*.iz0bec.lan"));
         assert!(nome_valido("localhost"));
         assert!(!nome_valido("../evil"));
         assert!(!nome_valido("a b"));

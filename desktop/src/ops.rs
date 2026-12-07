@@ -86,6 +86,30 @@ impl Step {
         self.esegui(&["ca".into(), "health".into()]).map(|s| s.trim().to_string())
     }
 
+    /// `step ca bootstrap --force`: scarica la root (verificandone il fingerprint)
+    /// e scrive la configurazione di step. Non installa la root nel sistema.
+    pub fn bootstrap(&self, url: &str, fingerprint: &str) -> Result<String, String> {
+        let url = url.trim().trim_end_matches('/');
+        let fp = fingerprint.trim().to_ascii_lowercase();
+        if !url.starts_with("https://") || url.len() <= "https://".len() || url.contains(char::is_whitespace) {
+            return Err("L'URL della CA deve iniziare con https://".into());
+        }
+        if fp.len() != 64 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("Il fingerprint deve essere l'hash SHA-256 della root: 64 caratteri esadecimali".into());
+        }
+        let out = self.esegui(&[
+            "ca".into(),
+            "bootstrap".into(),
+            "--ca-url".into(),
+            url.into(),
+            "--fingerprint".into(),
+            fp,
+            "--force".into(),
+        ])?;
+        logga(&self.cfg, &format!("CA configurata: {url} [desktop]"));
+        Ok(out.trim().to_string())
+    }
+
     pub fn inspect(&self, cert: &CertInfo) -> Result<String, String> {
         self.esegui(&[
             "certificate".into(),
@@ -420,7 +444,7 @@ mod tests {
 
     #[test]
     fn quoting() {
-        assert_eq!(sh_quote("app.iz0bec.loc"), "app.iz0bec.loc");
+        assert_eq!(sh_quote("app.iz0bec.lan"), "app.iz0bec.lan");
         assert_eq!(sh_quote("*.x"), "'*.x'");
         assert_eq!(sh_quote("a'b"), r"'a'\''b'");
     }

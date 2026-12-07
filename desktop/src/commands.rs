@@ -14,6 +14,8 @@ use crate::ops::{self, Password, Step};
 
 /// Codice d'errore che l'interfaccia riconosce per chiedere la password.
 const PASSWORD_RICHIESTA: &str = "PASSWORD_RICHIESTA";
+/// Codice d'errore: step non ha ancora una CA configurata (manca `step ca bootstrap`).
+const CA_NON_CONFIGURATA: &str = "CA_NON_CONFIGURATA";
 
 #[derive(Default)]
 pub struct Sessione {
@@ -28,6 +30,12 @@ pub struct StatoApp {
     password_salvata: bool,
     password_sessione: bool,
     step: Option<String>,
+    /// CA su cui è configurato step (None = bootstrap mai eseguito).
+    ca: Option<config::CaInfo>,
+    /// File di configurazione di step atteso.
+    step_defaults: String,
+    /// Dominio impostato o, se vuoto, ricavato dall'URL della CA.
+    dominio_effettivo: String,
     versione: &'static str,
 }
 
@@ -80,6 +88,9 @@ pub fn stato(sessione: State<'_, Sessione>) -> StatoApp {
         password_sessione: sessione.password.lock().unwrap().is_some(),
         step: config::trova_step(&cfg).map(|p| p.display().to_string()),
         config_path: config::config_path().display().to_string(),
+        ca: config::ca_info(),
+        step_defaults: config::step_defaults().display().to_string(),
+        dominio_effettivo: cfg.dominio_effettivo(),
         config: cfg,
         versione: env!("CARGO_PKG_VERSION"),
     }
@@ -87,7 +98,19 @@ pub fn stato(sessione: State<'_, Sessione>) -> StatoApp {
 
 #[tauri::command]
 pub async fn ca_health() -> Result<String, String> {
-    in_background(|| Step::new(Config::load())?.health()).await
+    in_background(|| {
+        let step = Step::new(Config::load())?;
+        if config::ca_info().is_none() {
+            return Err(CA_NON_CONFIGURATA.into());
+        }
+        step.health()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn configura_ca(url: String, fingerprint: String) -> Result<String, String> {
+    in_background(move || Step::new(Config::load())?.bootstrap(&url, &fingerprint)).await
 }
 
 #[tauri::command]
@@ -204,8 +227,9 @@ pub fn salva_config(config: Config) -> Result<String, String> {
     if config.soglia_critica < 0 || config.soglia_warning < config.soglia_critica {
         return Err("Le soglie devono essere ≥ 0 e la soglia warning ≥ soglia critica".into());
     }
-    if config.dominio.trim().is_empty() {
-        return Err("Il dominio di default non può essere vuoto".into());
+    let dominio = config.dominio.trim();
+    if !dominio.is_empty() && (dominio.starts_with("*.") || !certs::nome_valido(dominio)) {
+        return Err(format!("Dominio di default non valido: {dominio}"));
     }
     config.save().map(|p| p.display().to_string()).map_err(|e| e.to_string())
 }

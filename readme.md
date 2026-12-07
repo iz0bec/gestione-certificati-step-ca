@@ -38,12 +38,17 @@ brew install step gum
 #   https://github.com/charmbracelet/gum#installation
 ```
 
-Collegamento alla CA:
+Collegamento alla CA (una volta sola): `./certificati.sh -c`, oppure dall'app desktop
+(Impostazioni › Certificate Authority, proposto in automatico al primo avvio), oppure a mano:
 
 ```bash
-step ca bootstrap --ca-url https://ca.iz0bec.loc --fingerprint <fingerprint della CA> --install
+step ca bootstrap --ca-url https://ca.esempio.lan --fingerprint <fingerprint della root>
 step ca health   # deve rispondere: ok
 ```
+
+Il fingerprint si legge sul server della CA con `step certificate fingerprint $(step path)/certs/root_ca.crt`.
+URL e fingerprint restano nella configurazione di step (`~/.step/config/defaults.json`, o `$STEPPATH`,
+rispettando `step context`): script e app la leggono da lì, MyCert non ne tiene una copia.
 
 ## Script da terminale
 
@@ -54,17 +59,18 @@ step ca health   # deve rispondere: ok
 | Opzione | Descrizione |
 |---|---|
 | `-n [nome [san ...]]` | nuovo certificato (senza nome: guidato) |
-| `-d` | certificato `localhost` (SAN: localhost, localhost.iz0bec.loc, 127.0.0.1) |
+| `-d` | certificato `localhost` (SAN: localhost, localhost.iz0bec.lan, 127.0.0.1) |
 | `-v [nome]` / `-V` | verifica un certificato / localhost |
 | `-R <nome>` | rinnova un certificato (se scaduto propone la rigenerazione) |
 | `-r` | rigenera tutti i certificati scaduti |
 | `-s` | controllo scadenze (senza terminale: testo + notifica, per cron) |
 | `-b` | dashboard |
 | `-l` | elenco con scadenze (testo) |
+| `-c` | configura la CA (`step ca bootstrap`) |
 | `-h` | aiuto e configurazione attuale |
 
-I nomi senza punto ricevono il dominio di default: `./certificati.sh -n pippo www.pippo.iz0bec.loc 10.0.0.5`
-crea `pippo.iz0bec.loc`.
+I nomi senza punto ricevono il dominio di default: `./certificati.sh -n pippo www.pippo.iz0bec.lan 10.0.0.5`
+crea `pippo.iz0bec.lan`.
 
 Installazione nel PATH (facoltativa): `ln -s "$PWD/certificati.sh" ~/.bin/certificati.sh`
 
@@ -116,7 +122,8 @@ CERTS_DIR=~/sviluppo/mycert/certs
 PASSWORD_FILE=~/.step/ca-password.txt
 # vuoto = primo provisioner JWK della CA
 PROVISIONER=
-DOMINIO=iz0bec.loc
+# vuoto = ricavato dall'URL della CA (https://ca.esempio.lan -> esempio.lan)
+DOMINIO=iz0bec.lan
 SOGLIA_CRITICA=7
 SOGLIA_WARNING=30
 # solo app desktop: percorso di step, vuoto = automatico
@@ -131,7 +138,7 @@ Ogni chiave si può forzare con la variabile d'ambiente `MYCERT_<CHIAVE>` (es. `
 
 ```
 certs/
-├── app.iz0bec.loc/
+├── app.iz0bec.lan/
 │   ├── cert.pem
 │   ├── key.pem                  # permessi 600
 │   ├── rigenera-certificato.sh  # ./rigenera-certificato.sh [rigenera|info|help]

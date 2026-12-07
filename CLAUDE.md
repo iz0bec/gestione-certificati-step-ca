@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Cos'è il progetto
 
-MyCert gestisce i certificati TLS emessi dalla CA privata **Smallstep** dell'autore (`step-ca`, `https://ca.iz0bec.loc` interna / `https://ca.iz0bec.info` esterna, provisioner JWK `info@iz0bec.info`). UI, messaggi e documentazione sono in italiano. Due front-end condividono la stessa cartella certificati e lo stesso file di configurazione:
+MyCert gestisce i certificati TLS emessi dalla CA privata **Smallstep** dell'autore (`step-ca`, `https://ca.iz0bec.lan` interna (prima `ca.iz0bec.loc`) / `https://ca.iz0bec.info` esterna, provisioner JWK `info@iz0bec.info`). UI, messaggi e documentazione sono in italiano. Due front-end condividono la stessa cartella certificati e lo stesso file di configurazione:
 
 - `certificati.sh` — TUI bash con **gum** (fallback su `select`/`read` se gum manca o non c'è un terminale)
 - `desktop/` — app desktop **Tauri 2** per macOS, Linux, Windows: backend Rust (`src/`), interfaccia HTML/CSS/JS vanilla in `desktop/ui/` (nessun npm/bundler, `withGlobalTauri`)
@@ -38,7 +38,8 @@ I flussi interattivi dello script si provano con `NO_GUM=1` e un pty (stdin da p
 
 ## Architettura e invarianti
 
-- **Configurazione**: `~/.config/mycert/config` (Windows `%APPDATA%\mycert\config`), formato `CHIAVE=valore`, commenti solo a inizio riga. Chiavi: `CERTS_DIR`, `PASSWORD_FILE`, `PROVISIONER`, `DOMINIO`, `SOGLIA_CRITICA`, `SOGLIA_WARNING`, `STEP_BIN` (solo app). Precedenza: env `MYCERT_<CHIAVE>` > file > default. Lettura in `leggiConfig` (bash) e `config.rs` (Rust): se si aggiunge una chiave va aggiunta in entrambi.
+- **Configurazione**: `~/.config/mycert/config` (Windows `%APPDATA%\mycert\config`), formato `CHIAVE=valore`, commenti solo a inizio riga. Chiavi: `CERTS_DIR`, `PASSWORD_FILE`, `PROVISIONER`, `DOMINIO`, `SOGLIA_CRITICA`, `SOGLIA_WARNING`, `STEP_BIN` (solo app). Precedenza: env `MYCERT_<CHIAVE>` > file > default. Lettura in `leggiConfig` (bash) e `config.rs` (Rust): se si aggiunge una chiave va aggiunta in entrambi. `DOMINIO` vuoto = ricavato dall'URL della CA (`dominioDaUrl` / `config::dominio_da_url`, stesse regole).
+- **CA**: MyCert non memorizza l'URL della CA. Lo legge dalla configurazione di step (`$STEPPATH` o `~/.step`, con il context di `current-context.json`, file `config/defaults.json`) in `stepPath`/`leggiCA` (bash) e `config::ca_info` (Rust). Per cambiarla: `step ca bootstrap --force` (`configuraCA` / `Step::bootstrap`, comando Tauri `configura_ca`). Se manca, `ca_health` fallisce con `CA_NON_CONFIGURATA` e l'interfaccia apre il dialogo di configurazione.
 - **Cartella certificati**: `CERTS_DIR/<nome>/{cert.pem,key.pem,rigenera-certificato.sh,backup_*/}`. Vengono ignorate le cartelle `backup*`, `.*` e `_eliminati` (`elencoNomi` / `certs::scansiona`). `mycert.log` nella radice è il log comune.
 - **Emissione sicura** (`emettiCertificato` / `Step::emetti`): step scrive in una cartella temporanea `.nuovo.*` dentro la cartella del certificato; solo se riesce si fa `backup_<data>` del precedente e si spostano i file. Non reintrodurre `rm -rf` prima dell'emissione.
 - **Mai `eval` / shell**: gli argomenti di step sono array (bash) o `Command::args` (Rust). Nomi e SAN sono validati (`NOME_RE`/`SAN_RE` in bash, `certs::nome_valido`/`san_valido` in Rust — tenerli allineati).
@@ -51,6 +52,7 @@ I flussi interattivi dello script si provano con `NO_GUM=1` e un pty (stdin da p
 - App desktop: `src/commands.rs` espone i comandi Tauri (registrati in `main.rs` con `generate_handler!`); quelli che chiamano `step` usano `spawn_blocking`. In JS si invocano con argomenti camelCase (`passwordInserita` → `password_inserita`). Se serve la password e non c'è né file né password di sessione, il comando fallisce con la stringa `PASSWORD_RICHIESTA` e `conPassword()` in `ui/app.js` apre il dialogo e riprova.
 - `step` viene cercato in `STEP_BIN`, `PATH` e percorsi tipici (`config::trova_step`), perché le app avviate dal Finder non ereditano il PATH della shell.
 - L'interfaccia si può provare in un browser con un finto `window.__TAURI__.core.invoke` (nessuna chiamata reale): utile per screenshot con Chrome headless.
+- macOS: l'app (e `step` come figlio) richiede il permesso **Rete locale** per raggiungere la CA in LAN, altrimenti `no route to host`. Il permesso funziona solo se il bundle è firmato con identificativo `info.iz0bec.mycert` (`bundle.macOS.signingIdentity: "-"` in `tauri.conf.json`; la sola firma del linker non lega l'Info.plist). `desktop/Info.plist` aggiunge `NSLocalNetworkUsageDescription`.
 - La compilazione incrociata verso Windows da macOS si ferma in `tauri-winres` (serve `llvm-rc`); Linux richiede le librerie WebKitGTK del target.
 
 ## Note

@@ -18,7 +18,7 @@ pub struct Config {
     pub password_file: PathBuf,
     /// Provisioner JWK; vuoto = rilevamento automatico.
     pub provisioner: String,
-    /// Dominio aggiunto ai nomi senza punto.
+    /// Dominio aggiunto ai nomi senza punto; vuoto = ricavato dall'URL della CA.
     pub dominio: String,
     pub soglia_critica: i64,
     pub soglia_warning: i64,
@@ -41,7 +41,7 @@ impl Default for Config {
             certs_dir,
             password_file: home().join(".step").join("ca-password.txt"),
             provisioner: String::new(),
-            dominio: "iz0bec.loc".into(),
+            dominio: String::new(),
             soglia_critica: 7,
             soglia_warning: 30,
             step_bin: String::new(),
@@ -106,7 +106,7 @@ impl Config {
             "CERTS_DIR" if !v.is_empty() => self.certs_dir = espandi(v),
             "PASSWORD_FILE" if !v.is_empty() => self.password_file = espandi(v),
             "PROVISIONER" => self.provisioner = v.to_string(),
-            "DOMINIO" if !v.is_empty() => self.dominio = v.to_string(),
+            "DOMINIO" => self.dominio = v.to_string(),
             "SOGLIA_CRITICA" => self.soglia_critica = v.parse().unwrap_or(self.soglia_critica),
             "SOGLIA_WARNING" => self.soglia_warning = v.parse().unwrap_or(self.soglia_warning),
             "STEP_BIN" => self.step_bin = v.to_string(),
@@ -135,18 +135,90 @@ impl Config {
         Ok(p)
     }
 
+    /// Dominio da usare: quello impostato oppure quello ricavato dall'URL della CA.
+    pub fn dominio_effettivo(&self) -> String {
+        if !self.dominio.trim().is_empty() {
+            return self.dominio.trim().to_string();
+        }
+        ca_info().and_then(|ca| dominio_da_url(&ca.url)).unwrap_or_default()
+    }
+
     /// Aggiunge il dominio di default ai nomi senza punto (tranne localhost).
     pub fn normalizza_nome(&self, nome: &str) -> String {
-        let nome = nome.trim();
-        if nome.contains('.') || nome == "localhost" {
-            nome.to_string()
-        } else {
-            format!("{nome}.{}", self.dominio)
-        }
+        normalizza_con(nome, &self.dominio_effettivo())
     }
 
     pub fn log_file(&self) -> PathBuf {
         self.certs_dir.join("mycert.log")
+    }
+}
+
+fn normalizza_con(nome: &str, dominio: &str) -> String {
+    let nome = nome.trim();
+    if nome.contains('.') || nome == "localhost" || dominio.is_empty() {
+        nome.to_string()
+    } else {
+        format!("{nome}.{dominio}")
+    }
+}
+
+/// CA su cui è configurato `step` (`step ca bootstrap`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct CaInfo {
+    pub url: String,
+    pub fingerprint: String,
+    pub root: String,
+    /// File da cui sono stati letti i dati.
+    pub file: String,
+}
+
+/// Cartella di configurazione di step: `$STEPPATH` oppure `~/.step`,
+/// tenendo conto del context attivo (`step context`).
+pub fn step_path() -> PathBuf {
+    let base = std::env::var_os("STEPPATH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".step"));
+    let ctx = fs::read_to_string(base.join("current-context.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["context"].as_str().map(str::to_string))
+        .filter(|c| !c.is_empty());
+    match ctx {
+        Some(c) => base.join("authorities").join(c),
+        None => base,
+    }
+}
+
+pub fn step_defaults() -> PathBuf {
+    step_path().join("config").join("defaults.json")
+}
+
+/// Legge URL, fingerprint e root della CA dalla configurazione di step.
+pub fn ca_info() -> Option<CaInfo> {
+    let file = step_defaults();
+    let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(&file).ok()?).ok()?;
+    let campo = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+    let url = campo("ca-url");
+    if url.is_empty() {
+        return None;
+    }
+    Some(CaInfo { url, fingerprint: campo("fingerprint"), root: campo("root"), file: file.display().to_string() })
+}
+
+/// `https://ca.esempio.lan:9000` → `esempio.lan`. Nessun dominio per IP o nomi senza punto.
+pub fn dominio_da_url(url: &str) -> Option<String> {
+    let resto = url.split_once("://").map_or(url, |(_, r)| r);
+    let host = resto.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+    let host = if host.starts_with('[') { return None } else { host.split(':').next()? };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.parse::<std::net::Ipv4Addr>().is_ok() {
+        return None;
+    }
+    let parti: Vec<&str> = host.split('.').filter(|p| !p.is_empty()).collect();
+    match parti.len() {
+        0 | 1 => None,
+        2 => Some(parti.join(".")),
+        _ => Some(parti[1..].join(".")),
     }
 }
 
@@ -194,10 +266,23 @@ mod tests {
 
     #[test]
     fn normalizza() {
-        let c = Config::default();
-        assert_eq!(c.normalizza_nome("pippo"), "pippo.iz0bec.loc");
-        assert_eq!(c.normalizza_nome("a.b.c"), "a.b.c");
-        assert_eq!(c.normalizza_nome("localhost"), "localhost");
+        assert_eq!(normalizza_con("pippo", "esempio.lan"), "pippo.esempio.lan");
+        assert_eq!(normalizza_con("a.b.c", "esempio.lan"), "a.b.c");
+        assert_eq!(normalizza_con("localhost", "esempio.lan"), "localhost");
+        assert_eq!(normalizza_con("pippo", ""), "pippo");
+        let c = Config { dominio: "esempio.lan".into(), ..Config::default() };
+        assert_eq!(c.normalizza_nome("pippo"), "pippo.esempio.lan");
+    }
+
+    #[test]
+    fn dominio_dall_url() {
+        assert_eq!(dominio_da_url("https://ca.esempio.lan").as_deref(), Some("esempio.lan"));
+        assert_eq!(dominio_da_url("https://ca.esempio.lan:9000/").as_deref(), Some("esempio.lan"));
+        assert_eq!(dominio_da_url("https://pki.ca.esempio.it").as_deref(), Some("ca.esempio.it"));
+        assert_eq!(dominio_da_url("https://esempio.org").as_deref(), Some("esempio.org"));
+        assert_eq!(dominio_da_url("https://192.168.0.25"), None);
+        assert_eq!(dominio_da_url("https://[::1]:443"), None);
+        assert_eq!(dominio_da_url("https://ca"), None);
     }
 
     #[test]

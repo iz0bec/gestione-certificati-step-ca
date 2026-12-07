@@ -83,7 +83,8 @@ function frazione(c) {
 function normalizza(nome) {
   const n = nome.trim();
   if (!n) return '';
-  return n.includes('.') || n === 'localhost' ? n : `${n}.${S.app.config.dominio}`;
+  const d = S.app.dominio_effettivo;
+  return n.includes('.') || n === 'localhost' || !d ? n : `${n}.${d}`;
 }
 
 // ------------------------------------------------------------------ caricamento
@@ -119,9 +120,21 @@ async function controllaCA() {
   } catch (e) {
     S.caOk = false;
     dot.className = 'dot ko';
+    if (String(e) === 'CA_NON_CONFIGURATA') {
+      $('#ca-title').textContent = 'CA non configurata';
+      $('#ca-sub').textContent = 'Clicca per indicare URL e fingerprint';
+      $('#ca-card').title = `Manca ${S.app?.step_defaults || 'la configurazione di step'}`;
+      // primo avvio: apre subito il dialogo, una sola volta
+      if (!S.caChiesta && !pilaModali.length) { S.caChiesta = true; configuraCA(); }
+      return;
+    }
     $('#ca-title').textContent = S.app && !S.app.step ? 'step non trovato' : 'CA non raggiungibile';
     const riga = String(e).split('\n').filter(Boolean).pop() || '';
-    $('#ca-sub').textContent = riga;
+    // macOS blocca l'accesso alla LAN alle app senza permesso "Rete locale": step riceve EHOSTUNREACH
+    const reteLocale = /no route to host/i.test(String(e)) && /Mac OS X/i.test(navigator.userAgent);
+    $('#ca-sub').textContent = reteLocale
+      ? 'Consenti MyCert in Impostazioni di Sistema › Privacy e sicurezza › Rete locale'
+      : riga;
     $('#ca-card').title = String(e);
   }
 }
@@ -442,10 +455,10 @@ function nuovoCertificato() {
     <div class="modal-head"><div class="m-ico">${icon('plus')}</div><div><h3>Nuovo certificato</h3><p>Emesso dalla CA tramite il provisioner JWK.</p></div></div>
     <form class="modal-body" id="f-nuovo" autocomplete="off">
       <label class="field"><span>Nome del certificato</span>
-        <input id="n-nome" placeholder="app.${esc(S.app.config.dominio)}  oppure solo  app" spellcheck="false" autofocus></label>
+        <input id="n-nome" placeholder="app.${esc(S.app.dominio_effettivo || 'esempio.lan')}  oppure solo  app" spellcheck="false" autofocus></label>
       <div class="preview hidden" id="n-prev"></div>
       <div class="field"><span>Nomi alternativi (SAN) <span class="muted" style="font-weight:400">— nomi o indirizzi IP, invio per aggiungere</span></span>
-        <div class="chips-input" id="n-chips"><input id="n-san" placeholder="www.app.${esc(S.app.config.dominio)}, 192.168.0.10" spellcheck="false"></div>
+        <div class="chips-input" id="n-chips"><input id="n-san" placeholder="www.app.${esc(S.app.dominio_effettivo || 'esempio.lan')}, 192.168.0.10" spellcheck="false"></div>
         <div class="suggest" id="n-sugg"></div></div>
       <div class="field"><span>Durata</span>
         <div class="seg" id="n-dur">
@@ -672,12 +685,62 @@ function renderSettings() {
     ? '<span class="ok-text">● Password salvata: emissione e rigenerazione non la chiedono</span>'
     : 'Nessuna password salvata: verrà chiesta quando serve.';
   $('#btn-forget-pw').classList.toggle('hidden', !S.app.password_sessione);
+  renderCA();
   statoStep();
   anteprimaDominio();
 }
 
+function renderCA() {
+  const ca = S.app.ca;
+  $('#ca-info').innerHTML = ca
+    ? `<dl class="kv"><dt>URL</dt><dd class="mono">${esc(ca.url)}</dd>
+        <dt>Fingerprint</dt><dd class="mono">${esc(ca.fingerprint || '—')}</dd>
+        <dt>Root</dt><dd class="mono">${esc(ca.root || '—')}</dd></dl>
+       <small class="muted">Letti da <code>${esc(ca.file)}</code> (configurazione di step, condivisa con il Terminale)</small>`
+    : `<p class="ko-text">● Nessuna CA configurata</p>
+       <small class="muted">Manca <code>${esc(S.app.step_defaults)}</code>: indica URL e fingerprint della tua CA.</small>`;
+  $('#btn-ca').lastElementChild.textContent = ca ? 'Cambia CA…' : 'Configura CA…';
+}
+
+function configuraCA() {
+  const ca = S.app?.ca;
+  const m = modale(`
+    <div class="modal-head"><div class="m-ico">${icon('shield')}</div><div><h3>Configura la CA</h3>
+      <p>Esegue <code>step ca bootstrap</code>: scarica la root della CA e ne verifica il fingerprint.</p></div></div>
+    <form class="modal-body" id="ca-form">
+      <label class="field"><span>URL della CA</span>
+        <input id="ca-url" placeholder="https://ca.esempio.lan" value="${esc(ca?.url || '')}" spellcheck="false" autocomplete="off"></label>
+      <label class="field"><span>Fingerprint della root (SHA-256)</span>
+        <input id="ca-fp" class="mono" placeholder="64 caratteri esadecimali" value="${esc(ca?.fingerprint || '')}" spellcheck="false" autocomplete="off">
+        <small>Sul server: <code>step certificate fingerprint $(step path)/certs/root_ca.crt</code></small></label>
+      ${ca ? '<p class="muted">La configurazione attuale di step verrà sostituita: vale anche per <code>certificati.sh</code> e per il Terminale.</p>' : ''}
+      <div class="err" id="ca-err"></div>
+    </form>
+    <div class="modal-foot"><button class="btn ghost" data-close>Annulla</button>
+      <button class="btn primary" form="ca-form" id="ca-ok">Configura</button></div>`);
+  $('#ca-url', m.el).focus();
+  $('#ca-form', m.el).onsubmit = async (e) => {
+    e.preventDefault();
+    const url = $('#ca-url', m.el).value.trim();
+    const fingerprint = $('#ca-fp', m.el).value.trim().replace(/[\s:]/g, '');
+    $('#ca-err', m.el).textContent = '';
+    try {
+      await occupato($('#ca-ok', m.el), () => invoke('configura_ca', { url, fingerprint }));
+      m.close();
+      toast('ok', 'CA configurata', url);
+      await carica();
+      controllaCA();
+    } catch (err) {
+      $('#ca-err', m.el).textContent = ultimaRiga(String(err), 'Configurazione non riuscita');
+    }
+  };
+}
+
 function anteprimaDominio() {
-  $('#dom-preview').textContent = `app.${$('#settings-form').elements.dominio.value.trim() || '…'}`;
+  const v = $('#settings-form').elements.dominio.value.trim();
+  const auto = S.app.ca ? S.app.dominio_effettivo : '';
+  $('#dom-preview').textContent = v || auto ? `app.${v || auto}` : 'app (nessun dominio)';
+  $('#settings-form').elements.dominio.placeholder = auto ? `automatico: ${auto}` : 'automatico (dall\'URL della CA)';
 }
 
 async function statoStep() {
@@ -736,7 +799,9 @@ function init() {
   $('#btn-refresh').onclick = () => { carica(); controllaCA(); };
   $('#btn-backup').onclick = backup;
   $('#btn-log-refresh').onclick = () => renderLog();
-  $('#ca-retry').onclick = controllaCA;
+  $('#ca-retry').onclick = (e) => { e.stopPropagation(); controllaCA(); };
+  $('#ca-card').onclick = () => { if (!S.caOk) (S.app?.ca ? vai('settings') : configuraCA()); };
+  $('#btn-ca').onclick = configuraCA;
   $('#settings-form').addEventListener('submit', salvaSettings);
   $('#settings-form').elements.dominio.addEventListener('input', anteprimaDominio);
   $('#settings-form').elements.step_bin.addEventListener('change', statoStep);

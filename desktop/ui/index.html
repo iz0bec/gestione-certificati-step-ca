@@ -49,6 +49,7 @@
     <main class="main">
       <!-- CERTIFICATI -->
       <section class="view" id="view-certs">
+        <div class="sticky-head">
         <header class="topbar">
           <div>
             <h1>Certificati</h1>
@@ -72,6 +73,7 @@
 
         <div class="list-head">
           <span>Certificato</span><span>Nomi alternativi</span><span>Validità</span><span></span>
+        </div>
         </div>
         <div class="list" id="list"></div>
       </section>
@@ -107,9 +109,13 @@
           </div>
           <div class="card">
             <h2>Certificate Authority</h2>
+            <div class="ca-info" id="ca-info"></div>
+            <div class="row-actions ca-actions">
+              <button type="button" class="btn" id="btn-ca"><span data-icon="shield"></span><span>Configura CA…</span></button>
+            </div>
             <label class="field"><span>Provisioner JWK</span><input name="provisioner" placeholder="automatico (primo provisioner JWK)" spellcheck="false"></label>
-            <label class="field"><span>Dominio di default</span><input name="dominio" required spellcheck="false">
-              <small>Aggiunto ai nomi senza punto: <b>app</b> → <b id="dom-preview">app.iz0bec.loc</b></small></label>
+            <label class="field"><span>Dominio di default</span><input name="dominio" spellcheck="false">
+              <small>Aggiunto ai nomi senza punto: <b>app</b> → <b id="dom-preview">app.esempio.lan</b>. Vuoto = ricavato dall'URL della CA.</small></label>
             <label class="field"><span>Eseguibile step</span><input name="step_bin" placeholder="ricerca automatica" spellcheck="false">
               <small id="step-state"></small></label>
           </div>

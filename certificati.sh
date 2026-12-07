@@ -46,7 +46,40 @@ leggiConfig
 PATHCERTIFICATI="${MYCERT_CERTS_DIR:-${CFG_CERTS_DIR:-$HOME/sviluppo/mycert/certs}}"
 CA_PASSWORD_FILE="${MYCERT_PASSWORD_FILE:-${CFG_PASSWORD_FILE:-$HOME/.step/ca-password.txt}}"
 PROVISIONER="${MYCERT_PROVISIONER:-$CFG_PROVISIONER}"   # vuoto = rilevamento automatico
-DOMINIO_DEFAULT="${MYCERT_DOMINIO:-${CFG_DOMINIO:-iz0bec.loc}}"
+# Configurazione di step (scritta da `step ca bootstrap`): $STEPPATH o ~/.step, con il context attivo
+stepPath() {
+   local base="${STEPPATH:-$HOME/.step}" ctx=""
+   if [ -f "$base/current-context.json" ]; then
+      ctx=$(sed -n 's/.*"context"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$base/current-context.json" | head -n 1)
+   fi
+   if [ -n "$ctx" ]; then printf '%s/authorities/%s\n' "$base" "$ctx"; else printf '%s\n' "$base"; fi
+}
+STEP_DEFAULTS="$(stepPath)/config/defaults.json"
+campoStep() {
+   [ -f "$STEP_DEFAULTS" ] || return 0
+   sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$STEP_DEFAULTS" | head -n 1
+}
+leggiCA() {
+   CA_URL=$(campoStep ca-url)
+   CA_FINGERPRINT=$(campoStep fingerprint)
+   CA_ROOT=$(campoStep root)
+}
+leggiCA
+
+# https://ca.esempio.lan:9000 -> esempio.lan (niente per IP o nomi senza punto)
+dominioDaUrl() {
+   local h=${1#*://} resto
+   h=${h%%/*}; h=${h%%\?*}; h=${h##*@}
+   case $h in \[*|'') return 0 ;; esac
+   h=${h%%:*}; h=${h%.}
+   h=$(printf '%s' "$h" | tr '[:upper:]' '[:lower:]')
+   case $h in *.*) ;; *) return 0 ;; esac
+   [[ $h =~ ^[0-9.]+$ ]] && return 0
+   resto=${h#*.}
+   case $resto in *.*) printf '%s\n' "$resto" ;; *) printf '%s\n' "$h" ;; esac
+}
+# DOMINIO vuoto = ricavato dall'URL della CA
+DOMINIO_DEFAULT="${MYCERT_DOMINIO:-${CFG_DOMINIO:-$(dominioDaUrl "$CA_URL")}}"
 SOGLIA_CRITICA="${MYCERT_SOGLIA_CRITICA:-${CFG_SOGLIA_CRITICA:-7}}"
 SOGLIA_WARNING="${MYCERT_SOGLIA_WARNING:-${CFG_SOGLIA_WARNING:-30}}"
 
@@ -66,6 +99,11 @@ risolviScript() {
 }
 SCRIPT_PATH=$(risolviScript)
 
+if [ -n "${MYCERT_DOMINIO:-}${CFG_DOMINIO}" ]; then
+   DOMINIO_HELP=$DOMINIO_DEFAULT
+else
+   DOMINIO_HELP="(automatico dall'URL della CA: ${DOMINIO_DEFAULT:-nessuno})"
+fi
 USAGE="
    uso: $(basename "$0") [opzione]
 
@@ -79,13 +117,17 @@ USAGE="
    -s                   controllo scadenze (senza terminale: solo testo + notifica, per cron)
    -b                   dashboard certificati
    -l                   elenco certificati con scadenza (testo)
+   -c                   configura la CA (step ca bootstrap)
    -h                   questo aiuto
+
+   CA: ${CA_URL:-(non configurata: usa -c)}
+     letta da $STEP_DEFAULTS
 
    Configurazione: $MYCERT_CONFIG
      CERTS_DIR=$PATHCERTIFICATI
      PASSWORD_FILE=$CA_PASSWORD_FILE
      PROVISIONER=${PROVISIONER:-(automatico)}
-     DOMINIO=$DOMINIO_DEFAULT   (aggiunto ai nomi senza punto)
+     DOMINIO=$DOMINIO_HELP   (aggiunto ai nomi senza punto)
      SOGLIA_CRITICA=$SOGLIA_CRITICA  SOGLIA_WARNING=$SOGLIA_WARNING (giorni)
    Ogni chiave si può forzare con la variabile d'ambiente MYCERT_<CHIAVE>.
 "
@@ -215,10 +257,10 @@ logga() {
 normalizzaNome() {
    case $1 in
       *.*|localhost) printf '%s\n' "$1" ;;
-      *) printf '%s.%s\n' "$1" "$DOMINIO_DEFAULT" ;;
+      *) [ -n "$DOMINIO_DEFAULT" ] || { printf '%s\n' "$1"; return 0; }
+         printf '%s.%s\n' "$1" "$DOMINIO_DEFAULT" ;;
    esac
 }
-
 # Cartella di un certificato: nome così com'è, altrimenti con il dominio di default
 risolviNome() {
    if [ -f "$PATHCERTIFICATI/$1/cert.pem" ]; then printf '%s\n' "$1"; else normalizzaNome "$1"; fi
@@ -474,7 +516,11 @@ nuovoCertificato() {
       sans=("$@")
    else
       titolo "📝 Nuovo certificato"
-      nome=$(chiedi "Nome del certificato (FQDN, o solo nome per .$DOMINIO_DEFAULT):" "app.$DOMINIO_DEFAULT") || return 1
+      if [ -n "$DOMINIO_DEFAULT" ]; then
+         nome=$(chiedi "Nome del certificato (FQDN, o solo nome per .$DOMINIO_DEFAULT):" "app.$DOMINIO_DEFAULT") || return 1
+      else
+         nome=$(chiedi "Nome del certificato (FQDN):" "app.esempio.lan") || return 1
+      fi
       [ -n "$nome" ] || return 0
       cn=$(normalizzaNome "$nome")
    fi
@@ -513,7 +559,11 @@ nuovoCertificato() {
 
 certificatoLocalhost() {
    titolo "📝 Certificato localhost"
-   emettiCertificato "localhost" "localhost" "" localhost "localhost.$DOMINIO_DEFAULT" 127.0.0.1
+   if [ -n "$DOMINIO_DEFAULT" ]; then
+      emettiCertificato "localhost" "localhost" "" localhost "localhost.$DOMINIO_DEFAULT" 127.0.0.1
+   else
+      emettiCertificato "localhost" "localhost" "" localhost 127.0.0.1
+   fi
 }
 
 # Elenco per la scelta: "nome  stato<TAB>nome"
@@ -694,6 +744,40 @@ configuraPasswordCA() {
    fi
 }
 
+# step ca bootstrap: scarica la root della CA verificandone il fingerprint
+configuraCA() {
+   titolo "🏛️  Configura la CA"
+   if [ -n "$CA_URL" ]; then
+      info "CA attuale: $CA_URL"
+      info "Fingerprint: ${CA_FINGERPRINT:-?}"
+      info "Root: ${CA_ROOT:-?}"
+      info "Configurazione: $STEP_DEFAULTS"
+   else
+      info "Nessuna CA configurata ($STEP_DEFAULTS non esiste)."
+   fi
+   local url fp
+   url=$(chiedi "URL della CA (https://...):" "${CA_URL:-https://ca.esempio.lan}") || return 0
+   url=${url%/}
+   case $url in https://?*) ;; *) errore "l'URL deve iniziare con https://"; pausa; return 1 ;; esac
+   case $url in *[[:space:]]*) errore "URL non valido"; pausa; return 1 ;; esac
+   info "Fingerprint SHA-256 della root (sul server: step certificate fingerprint \$(step path)/certs/root_ca.crt)"
+   fp=$(chiedi "Fingerprint:" "${CA_FINGERPRINT:-}") || return 0
+   fp=$(printf '%s' "$fp" | tr -d ' :' | tr '[:upper:]' '[:lower:]')
+   [[ $fp =~ ^[0-9a-f]{64}$ ]] || { errore "il fingerprint deve avere 64 caratteri esadecimali"; pausa; return 1; }
+   if [ -n "$CA_URL" ]; then
+      conferma "Sostituisco la configurazione di step?\n$CA_URL -> $url\n(vale anche per l'app desktop e per il Terminale)" || return 0
+   fi
+   if step ca bootstrap --ca-url "$url" --fingerprint "$fp" --force; then
+      leggiCA
+      [ -n "$CFG_DOMINIO$MYCERT_DOMINIO" ] || DOMINIO_DEFAULT=$(dominioDaUrl "$CA_URL")
+      logga "CA configurata: $url"
+      messaggio "✅ FATTO" "CA configurata: $url"
+   else
+      messaggio "❌ ERRORE" "step ca bootstrap non riuscito: controlla URL e fingerprint."
+      return 1
+   fi
+}
+
 rigeneraCertificatiScaduti() {
    titolo "🔄 Rigenera certificati scaduti"
    local n g scaduti=() ok=0 ko=0
@@ -780,7 +864,8 @@ informazioni() {
 • Certificati: $PATHCERTIFICATI
 • Password CA: $pw
 • Provisioner: ${PROVISIONER:-automatico}
-• Dominio di default: $DOMINIO_DEFAULT
+• CA: ${CA_URL:-non configurata} ($STEP_DEFAULTS)
+• Dominio di default: ${DOMINIO_DEFAULT:-nessuno}
 • Soglie: critica $SOGLIA_CRITICA gg, warning $SOGLIA_WARNING gg
 
 📦 Dipendenze: step, gum, openssl; cron e osascript/notify-send per i controlli automatici.
@@ -803,6 +888,7 @@ menu() {
          $'🔄 Rigenera certificati scaduti\trigenera' \
          $'💾 Backup certificati\tbackup' \
          $'🔧 Controllo automatico (cron)\tcron' \
+         $'🏛️  Configura CA (URL e fingerprint)\tca' \
          $'🔑 Configura password CA automatica\tpassword' \
          $'🔧 Aggiorna script certificati esistenti\tscript' \
          $'📝 Certificato localhost\tlocalhost' \
@@ -818,6 +904,7 @@ menu() {
          rigenera)  rigeneraCertificatiScaduti ;;
          backup)    backupCertificati ;;
          cron)      configuraCron ;;
+         ca)        configuraCA ;;
          password)  configuraPasswordCA ;;
          script)    aggiornaScriptEsistenti ;;
          localhost) certificatoLocalhost; pausa ;;
@@ -845,8 +932,17 @@ main() {
       conferma "La cartella $PATHCERTIFICATI non esiste. La creo?" && mkdir -p "$PATHCERTIFICATI" || return 1
    fi
 
+   if [ -z "$CA_URL" ]; then
+      case ${1:-} in
+         -c|-l|-b) ;;
+         "") if conferma "Nessuna CA configurata per step. La configuro ora?"; then configuraCA; fi ;;
+         *)  errore "nessuna CA configurata per step: esegui $(basename "$0") -c" ;;
+      esac
+   fi
+
    case ${1:-} in
       "")  menu ;;
+      -c)  configuraCA ;;
       -n)  shift; nuovoCertificato "$@" ;;
       -d)  certificatoLocalhost ;;
       -v)  verificaCertificato "${2:-}" ;;

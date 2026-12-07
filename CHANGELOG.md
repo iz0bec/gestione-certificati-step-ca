@@ -5,6 +5,23 @@ Tutte le modifiche significative a questo progetto saranno documentate in questo
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Non rilasciato]
+
+### ✨ Novità
+
+- Configurazione della CA da MyCert: sezione *Certificate Authority* nelle impostazioni dell'app (URL,
+  fingerprint e root letti dalla configurazione di step) con **Configura/Cambia CA…**, proposta in
+  automatico al primo avvio se step non è collegato a nessuna CA; nello script `-c` e voce di menu
+- Il dominio di default può restare vuoto: viene ricavato dall'URL della CA; nessun valore predefinito
+  legato a una CA specifica
+- App desktop: intestazione, riepilogo e colonne restano visibili mentre l'elenco scorre
+
+### 🐛 Correzioni
+
+- App desktop su macOS: bundle firmato (ad hoc) con `NSLocalNetworkUsageDescription`, necessario perché
+  il permesso *Rete locale* valga anche per `step`; senza, la CA in LAN risultava irraggiungibile
+  (`no route to host`)
+
 ## [3.1.0] - 2026-11-12 🎨
 
 ### ✨ Novità

@@ -12,6 +12,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::stato,
             commands::ca_health,
+            commands::configura_ca,
             commands::dettagli,
             commands::emetti,
             commands::rigenera,

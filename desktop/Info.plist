@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS 15+: senza il permesso "Rete locale" step non raggiunge la CA in LAN ("no route to host") -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>MyCert usa step per contattare la CA Smallstep sulla rete locale ed emettere o rinnovare i certificati.</string>
+</dict>
+</plist>
