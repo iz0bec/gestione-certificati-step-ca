@@ -47,12 +47,12 @@ pub fn logga(cfg: &Config, msg: &str) {
 }
 
 #[cfg(unix)]
-fn permessi(path: &Path, mode: u32) {
+pub(crate) fn permessi(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
 }
 #[cfg(not(unix))]
-fn permessi(_path: &Path, _mode: u32) {}
+pub(crate) fn permessi(_path: &Path, _mode: u32) {}
 
 impl Step {
     pub fn new(cfg: Config) -> Result<Self, String> {
@@ -65,7 +65,7 @@ impl Step {
     }
 
     /// Esegue step senza stdin (nessun prompt possibile) e restituisce l'output.
-    fn esegui(&self, args: &[String]) -> Result<String, String> {
+    pub(crate) fn esegui(&self, args: &[String]) -> Result<String, String> {
         let out = Command::new(&self.bin)
             .args(args)
             .stdin(Stdio::null())

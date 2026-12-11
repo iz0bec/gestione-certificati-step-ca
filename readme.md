@@ -16,6 +16,8 @@
 - Controllo scadenze con soglie (critica/warning), dashboard, notifiche desktop
 - Rigenerazione in blocco dei certificati scaduti
 - Backup automatico prima di ogni sostituzione e backup completo
+- Esportazione nei formati più usati: PEM (certificato, catena, fullchain, chiave, combinato), DER `.cer`,
+  PKCS#7 `.p7b`, PKCS#12 `.p12`/`.pfx` con password; root e intermedia della CA in PEM, DER e PKCS#7
 - Eliminazione recuperabile (la cartella viene spostata in `certs/_eliminati/`)
 - Password CA salvata (facoltativa) per la rigenerazione senza intervento
 - Script `rigenera-certificato.sh` autonomo in ogni cartella certificato
@@ -66,6 +68,8 @@ rispettando `step context`): script e app la leggono da lì, MyCert non ne tiene
 | `-s` | controllo scadenze (senza terminale: testo + notifica, per cron) |
 | `-b` | dashboard |
 | `-l` | elenco con scadenze (testo) |
+| `-e [nome]` | esporta un certificato in `esportati/` (chiede la password per `.p12`/`.pfx`) |
+| `-E` | esporta root e intermedia della CA in `certs/_ca/` |
 | `-c` | configura la CA (`step ca bootstrap`) |
 | `-h` | aiuto e configurazione attuale |
 
@@ -79,7 +83,8 @@ Installazione nel PATH (facoltativa): `ln -s "$PWD/certificati.sh" ~/.bin/certif
 Applicazione [Tauri 2](https://tauri.app): backend in Rust, interfaccia HTML/CSS/JS (in `desktop/ui/`, senza npm).
 
 - Elenco con stato, nomi alternativi e barra di validità; schede di riepilogo cliccabili come filtro; ricerca (`/`)
-- Pannello di dettaglio: giorni rimanenti, SAN, cartella, dettagli tecnici, Rinnova / Rigenera / Elimina
+- Pannello di dettaglio: giorni rimanenti, SAN, cartella, dettagli tecnici, Rinnova / Rigenera / Esporta / Elimina
+- Esportazione dei certificati della CA dalle Impostazioni (*Esporta certificati CA*)
 - Nuovo certificato guidato (`n`): anteprima del nome, SAN come etichette con suggerimenti, durate predefinite
 - Rigenerazione dei certificati scaduti dall'avviso in alto, backup completo, registro delle operazioni
 - Tema chiaro/scuro/automatico; la password della CA viene chiesta solo se serve (e si può ricordare o salvare)
@@ -142,9 +147,11 @@ certs/
 │   ├── cert.pem
 │   ├── key.pem                  # permessi 600
 │   ├── rigenera-certificato.sh  # ./rigenera-certificato.sh [rigenera|info|help]
+│   ├── esportati/               # .crt .cer -chain.pem -fullchain.pem .key -combined.pem .p7b .p12 .pfx LEGGIMI.txt
 │   └── backup_AAAAMMGG_HHMMSS/  # copia precedente a ogni sostituzione
 ├── backup_completo_AAAAMMGG_HHMMSS/
 ├── _eliminati/
+├── _ca/                         # root_ca.crt/.cer, intermediate_ca.crt/.cer, ca_chain.pem/.p7b, LEGGIMI.txt
 └── mycert.log
 ```
 

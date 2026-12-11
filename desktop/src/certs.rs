@@ -119,7 +119,7 @@ pub fn giorni_da(scadenza: i64) -> i64 {
 }
 
 fn cartella_ignorata(nome: &str) -> bool {
-    nome.starts_with("backup") || nome.starts_with('.') || nome == crate::ops::CARTELLA_ELIMINATI
+    nome.starts_with("backup") || nome.starts_with('.') || nome == crate::ops::CARTELLA_ELIMINATI || nome == crate::export::CARTELLA_CA
 }
 
 /// Elenca i certificati (una cartella per certificato), ordinati per nome.

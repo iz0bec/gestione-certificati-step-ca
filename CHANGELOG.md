@@ -7,8 +7,18 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Non rilasciato]
 
+## [3.2.0] - 2026-12-11 📤
+
 ### ✨ Novità
 
+- **Esportazione dei certificati** nei formati più usati, nella cartella `esportati/` del certificato:
+  PEM (`.crt`, `-chain.pem`, `-fullchain.pem`, `.key`, `-combined.pem` per HAProxy), DER `.cer`,
+  PKCS#7 `.p7b` e PKCS#12 con password: `.p12` moderno (AES) e `.pfx` compatibile (Portachiavi macOS,
+  Android, Windows); `LEGGIMI.txt` con l'uso di ogni file. App: pulsante **Esporta** nel pannello;
+  script: `-e [nome]` e voce di menu
+- **Esportazione dei certificati della CA** in `certs/_ca/`: root e intermedia in PEM e DER, catena
+  in PEM e PKCS#7 (l'intermedia è presa dalla catena dei certificati emessi). App: *Esporta certificati
+  CA* nelle Impostazioni; script: `-E` e voce di menu
 - Configurazione della CA da MyCert: sezione *Certificate Authority* nelle impostazioni dell'app (URL,
   fingerprint e root letti dalla configurazione di step) con **Configura/Cambia CA…**, proposta in
   automatico al primo avvio se step non è collegato a nessuna CA; nello script `-c` e voce di menu

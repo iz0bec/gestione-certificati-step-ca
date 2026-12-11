@@ -20,6 +20,7 @@ const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
@@ -286,14 +287,15 @@ function renderDrawer() {
         <div class="path-box"><code>${esc(c.dir)}</code>
           <button class="icon-btn" data-copy="${esc(c.dir)}" title="Copia percorso">${icon('copy')}</button>
           <button class="icon-btn" id="d-folder" title="Apri nel file manager">${icon('folder')}</button></div>
-        <div class="muted" style="margin-top:6px">Da copiare sul servizio: <code>cert.pem</code> e <code>key.pem</code></div></div>
+        <div class="muted" style="margin-top:6px">Da copiare sul servizio: <code>cert.pem</code> e <code>key.pem</code>; altri formati con <b>Esporta</b></div></div>
       <details id="d-tech"><summary>${icon('chevron')}Dettagli tecnici (step certificate inspect)</summary><pre class="inspect selectable">Caricamento…</pre></details>
     </div>
     <div class="drawer-foot">
       <button class="btn ${scaduto ? '' : 'primary'}" id="d-renew" ${scaduto ? 'title="Un certificato scaduto non si può rinnovare: rigeneralo"' : 'title="step ca renew — non serve la password"'}>${icon('calendar')}<span>Rinnova</span></button>
       <button class="btn ${scaduto ? 'primary' : ''}" id="d-regen" title="Nuova emissione con gli stessi nomi">${icon('repeat')}<span>Rigenera</span></button>
+      <button class="btn" id="d-export" title="PEM, DER, PKCS#7, PKCS#12 in esportati/">${icon('download')}<span>Esporta</span></button>
       <span style="flex:1"></span>
-      <button class="btn danger" id="d-del" title="Sposta in _eliminati">${icon('trash')}<span>Elimina</span></button>
+      <button class="btn danger" id="d-del" title="Elimina (sposta in _eliminati)" aria-label="Elimina">${icon('trash')}</button>
     </div>`;
   $('#d-close').onclick = chiudiDrawer;
   $('#d-folder').onclick = () => invoke('apri_cartella', { nome: c.nome }).catch((e) => toast('err', 'Impossibile aprire la cartella', String(e)));
@@ -306,6 +308,7 @@ function renderDrawer() {
   $('#d-renew').onclick = (e) => rinnova(c, e.currentTarget);
   $('#d-regen').onclick = (e) => rigenera(c, e.currentTarget);
   $('#d-del').onclick = () => elimina(c);
+  $('#d-export').onclick = (e) => esporta(c, e.currentTarget);
 }
 
 // ------------------------------------------------------------------ azioni
@@ -416,6 +419,64 @@ async function elimina(c) {
     await carica();
   } catch (e) {
     toast('err', 'Eliminazione non riuscita', String(e));
+  }
+}
+
+/** Riepilogo di un'esportazione con il pulsante per aprire la cartella. */
+async function mostraEsportati(titolo, out, nome) {
+  const m = modale(`
+    <div class="modal-head"><div class="m-ico">${icon('download')}</div><div><h3>${esc(titolo)}</h3></div></div>
+    <div class="modal-body"><pre class="inspect selectable">${esc(out)}</pre></div>
+    <div class="modal-foot"><button class="btn ghost" id="e-open">${icon('folder')}<span>Apri cartella</span></button>
+      <button class="btn primary" data-close>Chiudi</button></div>`, { wide: true });
+  $('#e-open', m.el).onclick = () => invoke('apri_esportati', { nome }).catch((e) => toast('err', 'Impossibile aprire la cartella', String(e)));
+}
+
+function chiediPasswordP12(nome) {
+  return new Promise((resolve) => {
+    const m = modale(`
+      <div class="modal-head"><div class="m-ico">${icon('download')}</div><div><h3>Esporta ${esc(nome)}</h3>
+        <p>PEM, DER (.cer), PKCS#7 (.p7b) e PKCS#12 (.p12 / .pfx) nella cartella <code>esportati</code>.</p></div></div>
+      <form class="modal-body" id="x-form">
+        <label class="field"><span>Password per .p12 / .pfx</span><input type="password" id="x-pw" autocomplete="new-password"></label>
+        <label class="field"><span>Ripeti la password</span><input type="password" id="x-pw2" autocomplete="new-password">
+          <small>Proteggono la chiave privata. Vuota = file senza password.</small></label>
+        <div class="err" id="x-err"></div>
+      </form>
+      <div class="modal-foot"><button class="btn ghost" data-close>Annulla</button>
+        <button class="btn primary" form="x-form">Esporta</button></div>`);
+    let r = null;
+    m.onClose = () => resolve(r);
+    $('#x-pw', m.el).focus();
+    $('#x-form', m.el).onsubmit = (e) => {
+      e.preventDefault();
+      const pw = $('#x-pw', m.el).value;
+      if (pw !== $('#x-pw2', m.el).value) { $('#x-err', m.el).textContent = 'Le password non coincidono.'; return; }
+      r = { pw };
+      m.close();
+    };
+  });
+}
+
+async function esporta(c, btn) {
+  const r = await chiediPasswordP12(c.nome);
+  if (!r) return;
+  if (!r.pw && !(await conferma({ titolo: 'PKCS#12 senza password', icona: 'alert', ok: 'Esporta senza password',
+    testo: 'I file <code>.p12</code> e <code>.pfx</code> conterranno la chiave privata <b>in chiaro</b>.' }))) return;
+  try {
+    const out = await occupato(btn, () => invoke('esporta', { nome: c.nome, passwordP12: r.pw }));
+    await mostraEsportati(`${c.nome} esportato`, out, c.nome);
+  } catch (e) {
+    toast('err', 'Esportazione non riuscita', ultimaRiga(String(e)), String(e));
+  }
+}
+
+async function esportaCA(btn) {
+  try {
+    const out = await occupato(btn, () => invoke('esporta_ca'));
+    await mostraEsportati('Certificati della CA esportati', out, null);
+  } catch (e) {
+    toast('err', 'Esportazione non riuscita', ultimaRiga(String(e)), String(e));
   }
 }
 
@@ -700,6 +761,7 @@ function renderCA() {
     : `<p class="ko-text">● Nessuna CA configurata</p>
        <small class="muted">Manca <code>${esc(S.app.step_defaults)}</code>: indica URL e fingerprint della tua CA.</small>`;
   $('#btn-ca').lastElementChild.textContent = ca ? 'Cambia CA…' : 'Configura CA…';
+  $('#btn-ca-export').disabled = !ca;
 }
 
 function configuraCA() {
@@ -803,6 +865,7 @@ function init() {
   $('#ca-card').onclick = () => { if (!S.caOk) (S.app?.ca ? vai('settings') : configuraCA()); };
   $('#btn-ca').onclick = configuraCA;
   $('#settings-form').addEventListener('submit', salvaSettings);
+  $('#btn-ca-export').onclick = (e) => esportaCA(e.currentTarget);
   $('#settings-form').elements.dominio.addEventListener('input', anteprimaDominio);
   $('#settings-form').elements.step_bin.addEventListener('change', statoStep);
   $('#btn-save-pw').onclick = async () => {

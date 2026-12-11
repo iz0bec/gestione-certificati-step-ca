@@ -4,6 +4,7 @@
 mod certs;
 mod commands;
 mod config;
+mod export;
 mod ops;
 
 fn main() {
@@ -20,6 +21,9 @@ fn main() {
             commands::rinnova,
             commands::elimina,
             commands::backup,
+            commands::esporta,
+            commands::esporta_ca,
+            commands::apri_esportati,
             commands::apri_cartella,
             commands::salva_config,
             commands::verifica_step,

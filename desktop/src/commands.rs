@@ -10,6 +10,7 @@ use tauri::State;
 
 use crate::certs::{self, CertInfo, Stato};
 use crate::config::{self, Config};
+use crate::export;
 use crate::ops::{self, Password, Step};
 
 /// Codice d'errore che l'interfaccia riconosce per chiedere la password.
@@ -209,6 +210,44 @@ pub async fn backup() -> Result<String, String> {
         ops::backup_completo(&cfg, &lista)
     })
     .await
+}
+
+/// Esporta il certificato nei formati più usati (`<cartella>/esportati/`).
+#[tauri::command]
+pub async fn esporta(nome: String, password_p12: String) -> Result<String, String> {
+    in_background(move || {
+        let cfg = Config::load();
+        let c = trova(&cfg, &nome)?;
+        Step::new(cfg)?.esporta(&c, &password_p12)
+    })
+    .await
+}
+
+/// Esporta root e intermedia della CA (`CERTS_DIR/_ca/`).
+#[tauri::command]
+pub async fn esporta_ca() -> Result<String, String> {
+    in_background(|| {
+        let cfg = Config::load();
+        let lista = certs::scansiona(&cfg);
+        export::esporta_ca(&cfg, &lista)
+    })
+    .await
+}
+
+/// Apre una cartella: quella del certificato, una sua sottocartella
+/// (`esportati`) o la cartella della CA esportata (`_ca`).
+#[tauri::command]
+pub fn apri_esportati(nome: Option<String>) -> Result<(), String> {
+    let cfg = Config::load();
+    let p = match nome {
+        Some(n) => trova(&cfg, &n)?.dir.join(export::CARTELLA_ESPORTATI),
+        None => cfg.certs_dir.join(export::CARTELLA_CA),
+    };
+    if !p.is_dir() {
+        return Err(format!("{} non esiste ancora: esporta prima", p.display()));
+    }
+    ops::apri_cartella(&p);
+    Ok(())
 }
 
 #[tauri::command]

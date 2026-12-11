@@ -4,7 +4,7 @@
 # certificati.sh — MyCert
 # @Author : Bartolomeo SANTORO (IZ0BEC) (info@iz0bec.info)
 # @Link   : https://www.iz0bec.info
-# @Date   : 22/9/2023 — v3.0.0 12/11/2026
+# @Date   : 22/9/2023 — v3.2.0 11/12/2026
 # @Descrizione : gestione certificati SSL con SmallStep CA (interfaccia gum)
 # @Dipendenze : step (obbligatoria), gum (interfaccia), openssl
 #
@@ -13,7 +13,7 @@
 
 set -o pipefail
 
-VERSIONE="3.0.0"
+VERSIONE="3.2.0"
 
 # ------------------------------------------------------------------ configurazione
 # Precedenza: variabili d'ambiente MYCERT_* > file di configurazione > default.
@@ -86,6 +86,8 @@ SOGLIA_WARNING="${MYCERT_SOGLIA_WARNING:-${CFG_SOGLIA_WARNING:-30}}"
 SCRIPT_TEMPLATE_NAME="rigenera-certificato.sh"
 LOGFILE="$PATHCERTIFICATI/mycert.log"
 CARTELLA_ELIMINATI="_eliminati"
+CARTELLA_ESPORTATI="esportati"   # dentro la cartella di ogni certificato
+CARTELLA_CA="_ca"               # certificati della CA esportati, dentro CERTS_DIR
 
 # Percorso reale dello script (segue i symlink): serve per il job cron
 risolviScript() {
@@ -117,6 +119,8 @@ USAGE="
    -s                   controllo scadenze (senza terminale: solo testo + notifica, per cron)
    -b                   dashboard certificati
    -l                   elenco certificati con scadenza (testo)
+   -e [nome]            esporta un certificato in PEM, DER, PKCS#7 e PKCS#12 (cartella esportati/)
+   -E                   esporta root e intermedia della CA (cartella $CARTELLA_CA/)
    -c                   configura la CA (step ca bootstrap)
    -h                   questo aiuto
 
@@ -278,7 +282,7 @@ elencoNomi() {
    for f in "$PATHCERTIFICATI"/*/cert.pem; do
       [ -f "$f" ] || continue
       n=$(basename "$(dirname "$f")")
-      case $n in backup*|"$CARTELLA_ELIMINATI") continue ;; esac
+      case $n in backup*|"$CARTELLA_ELIMINATI"|"$CARTELLA_CA") continue ;; esac
       printf '%s\n' "$n"
    done
 }
@@ -626,6 +630,184 @@ eliminaCertificato() {
    fi
 }
 
+# ------------------------------------------------------------------ esportazione
+# Stessi file dell'app desktop (export.rs). PEM/DER/PKCS#7 con openssl,
+# PKCS#12 con step (password in un file temporaneo, mai sulla riga di comando).
+
+# pemCert <file> [da [a]]: blocchi CERTIFICATE numerati da 1 (a=0: fino alla fine)
+pemCert() {
+   awk -v da="${2:-1}" -v a="${3:-0}" '
+      /-----BEGIN CERTIFICATE-----/ { n++; d = 1 }
+      d && n >= da && (a == 0 || n <= a) { print }
+      /-----END CERTIFICATE-----/ { d = 0 }' "$1"
+}
+
+ES_DIR="" ES_ELENCO=""
+# esScrivi <file> <privato 0|1> <descrizione> <sorgente...>: concatena in $ES_DIR/<file>
+# (niente pipe verso esScrivi: girerebbe in una subshell e ES_ELENCO andrebbe perso)
+esScrivi() {
+   local f="$ES_DIR/$1" privato=$2 descr=$3
+   shift 3
+   rm -f "$f"
+   if [ "$privato" = 1 ]; then (umask 077 && cat "$@" >"$f"); else cat "$@" >"$f"; fi || return 1
+   esElenca "$(basename "$f")" "$descr"
+}
+
+esElenca() { ES_ELENCO="$ES_ELENCO$(printf '%-28s %s' "$1" "$2")"$'\n'; }
+
+esLeggimi() {
+   printf '%b\n\n%s' "$1" "$ES_ELENCO" >"$ES_DIR/LEGGIMI.txt"
+}
+
+# esportaCertificato [nome]: <cartella>/esportati/
+esportaCertificato() {
+   local nome=${1:-}
+   if [ -z "$nome" ]; then
+      titolo "📤 Esporta certificato"
+      nome=$(scegliCertificato "Certificato da esportare:") || return 0
+   else
+      nome=$(risolviNome "$nome")
+   fi
+   local dir="$PATHCERTIFICATI/$nome" n tmp pw="" pw2 p12=1 note="" f legacy
+   if [ ! -f "$dir/cert.pem" ] || [ ! -f "$dir/key.pem" ]; then
+      errore "certificato '$nome' non trovato in $PATHCERTIFICATI"; return 1
+   fi
+   command -v openssl >/dev/null 2>&1 || { errore "serve openssl"; return 1; }
+   n=${nome//\*/wildcard}
+
+   if [ -n "$INTERATTIVO" ]; then
+      pw=$(chiediPassword "Password per .p12/.pfx (vuota = senza password):") || return 0
+      if [ -n "$pw" ]; then
+         pw2=$(chiediPassword "Ripeti la password:") || return 0
+         [ "$pw" = "$pw2" ] || { errore "le password non coincidono"; return 1; }
+      elif ! conferma "I file .p12/.pfx conterranno la chiave privata senza password.\nLi creo lo stesso?"; then
+         p12=""
+      fi
+   else
+      p12=""
+      note="${note}⚠️  .p12/.pfx non creati: serve un terminale per la password\n"
+   fi
+
+   tmp=$(mktemp -d) || return 1
+   ES_DIR="$dir/$CARTELLA_ESPORTATI" ES_ELENCO=""
+   mkdir -p "$ES_DIR" || { rm -rf "$tmp"; return 1; }
+   pemCert "$dir/cert.pem" 1 1 >"$tmp/foglia.pem"
+   pemCert "$dir/cert.pem" 2 >"$tmp/catena.pem"
+   cp "$tmp/catena.pem" "$tmp/ca.pem"
+   if [ -f "$CA_ROOT" ]; then
+      pemCert "$CA_ROOT" 1 1 >"$tmp/root.pem"
+      case $(cat "$tmp/catena.pem") in
+         *"$(cat "$tmp/root.pem")"*) ;;
+         *) cat "$tmp/root.pem" >>"$tmp/ca.pem" ;;
+      esac
+   else
+      note="${note}⚠️  root della CA non trovata: non inclusa in .p7b/.p12\n"
+   fi
+   cat "$tmp/foglia.pem" "$tmp/ca.pem" >"$tmp/tutti.pem"
+
+   openssl x509 -in "$tmp/foglia.pem" -outform der -out "$tmp/foglia.der"
+   openssl crl2pkcs7 -nocrl -certfile "$tmp/tutti.pem" -outform der -out "$tmp/tutti.p7b"
+   esScrivi "$n.crt" 0 "certificato PEM, senza catena" "$tmp/foglia.pem"
+   esScrivi "$n.cer" 0 "certificato DER (Windows, Android, Java)" "$tmp/foglia.der"
+   if [ -s "$tmp/catena.pem" ]; then
+      esScrivi "$n-chain.pem" 0 "catena intermedia PEM (Apache SSLCertificateChainFile)" "$tmp/catena.pem"
+   fi
+   esScrivi "$n-fullchain.pem" 0 "certificato + intermedia PEM (nginx, Traefik, Caddy, Apache ≥2.4.8)" \
+      "$tmp/foglia.pem" "$tmp/catena.pem"
+   esScrivi "$n.key" 1 "chiave privata PEM" "$dir/key.pem"
+   esScrivi "$n-combined.pem" 1 "certificato + intermedia + chiave (HAProxy, lighttpd, Webmin)" \
+      "$tmp/foglia.pem" "$tmp/catena.pem" "$dir/key.pem"
+   esScrivi "$n.p7b" 0 "PKCS#7 con catena e root, senza chiave (Windows, IIS, Java)" "$tmp/tutti.p7b"
+
+   if [ -n "$p12" ]; then
+      local pwargs=(--no-password --insecure) caargs=()
+      if [ -n "$pw" ]; then
+         (umask 077 && printf '%s' "$pw" >"$tmp/pw")
+         pwargs=(--password-file "$tmp/pw")
+      else
+         note="${note}⚠️  PKCS#12 senza password: proteggi i file .p12/.pfx\n"
+      fi
+      [ -s "$tmp/ca.pem" ] && caargs=(--ca "$tmp/ca.pem")
+      for f in p12 pfx; do
+         legacy=()
+         [ $f = pfx ] && legacy=(--legacy)
+         rm -f "$ES_DIR/$n.$f"
+         if step certificate p12 "$ES_DIR/$n.$f" "$ES_DIR/$n.crt" "$ES_DIR/$n.key" \
+               "${caargs[@]}" "${legacy[@]}" "${pwargs[@]}" --force >/dev/null 2>"$tmp/err"; then
+            chmod 600 "$ES_DIR/$n.$f"
+            if [ $f = p12 ]; then
+               esElenca "$n.p12" "PKCS#12 moderno, AES (Firefox, Java keytool, OpenSSL 3, Windows Server 2019+)"
+            else
+               esElenca "$n.pfx" "PKCS#12 compatibile (Portachiavi macOS, iOS, Android, Windows/IIS)"
+            fi
+         else
+            note="${note}⚠️  $n.$f non creato: $(tr '\n' ' ' <"$tmp/err")\n"
+         fi
+      done
+   fi
+   rm -rf "$tmp"
+
+   esLeggimi "Certificato $nome esportato da certificati.sh v$VERSIONE\nI file .key, -combined.pem, .p12 e .pfx contengono la chiave privata."
+   logga "Certificato '$nome' esportato in $ES_DIR"
+   messaggio "📤 Certificato '$nome' esportato" "📁 $ES_DIR\n\n$ES_ELENCO${note:+\n$note}"
+}
+
+# esportaCA: root e intermedia in CERTS_DIR/_ca/
+esportaCA() {
+   [ -n "$INTERATTIVO" ] && titolo "🏛️  Esporta certificati della CA"
+   if [ ! -f "$CA_ROOT" ]; then
+      errore "root della CA non trovata (${CA_ROOT:-nessuna CA configurata}): esegui $(basename "$0") -c"
+      return 1
+   fi
+   command -v openssl >/dev/null 2>&1 || { errore "serve openssl"; return 1; }
+   local tmp soggetto f i n inter="" note="" recenti=()
+   tmp=$(mktemp -d) || return 1
+   pemCert "$CA_ROOT" 1 1 >"$tmp/root.pem"
+   soggetto=$(openssl x509 -in "$tmp/root.pem" -noout -subject -nameopt RFC2253 | sed 's/^subject= *//')
+
+   # intermedia: dalla catena del certificato più recente, se emessa dalla root e valida
+   for n in $(elencoNomi); do recenti+=("$PATHCERTIFICATI/$n/cert.pem"); done
+   [ ${#recenti[@]} -gt 0 ] && while IFS= read -r f; do
+      for i in 2 3 4; do
+         pemCert "$f" "$i" "$i" >"$tmp/i.pem"
+         [ -s "$tmp/i.pem" ] || break
+         if [ "$(openssl x509 -in "$tmp/i.pem" -noout -issuer -nameopt RFC2253 | sed 's/^issuer= *//')" = "$soggetto" ] &&
+            openssl x509 -in "$tmp/i.pem" -noout -checkend 0 >/dev/null 2>&1; then
+            inter="$tmp/i.pem"
+            break 2
+         fi
+      done
+   done < <(ls -t "${recenti[@]}")
+
+   ES_DIR="$PATHCERTIFICATI/$CARTELLA_CA" ES_ELENCO=""
+   mkdir -p "$ES_DIR" || { rm -rf "$tmp"; return 1; }
+   openssl x509 -in "$tmp/root.pem" -outform der -out "$tmp/root.der"
+   esScrivi root_ca.crt 0 "root PEM (Linux, Firefox, Docker, Proxmox)" "$tmp/root.pem"
+   esScrivi root_ca.cer 0 "root DER (Windows, Android, Java, macOS)" "$tmp/root.der"
+   if [ -n "$inter" ]; then
+      openssl x509 -in "$inter" -outform der -out "$tmp/i.der"
+      esScrivi intermediate_ca.crt 0 "intermedia PEM" "$inter"
+      esScrivi intermediate_ca.cer 0 "intermedia DER" "$tmp/i.der"
+      cat "$inter" "$tmp/root.pem" >"$tmp/catena.pem"
+   else
+      note="⚠️  Intermedia non trovata: emetti almeno un certificato e ripeti l'esportazione\n"
+      cp "$tmp/root.pem" "$tmp/catena.pem"
+   fi
+   openssl crl2pkcs7 -nocrl -certfile "$tmp/catena.pem" -outform der -out "$tmp/catena.p7b"
+   esScrivi ca_chain.pem 0 "intermedia + root PEM (bundle per client e proxy)" "$tmp/catena.pem"
+   esScrivi ca_chain.p7b 0 "intermedia + root PKCS#7 (Windows, Java)" "$tmp/catena.p7b"
+   rm -rf "$tmp"
+
+   esLeggimi "Certificati della CA ${CA_URL:-?} esportati da certificati.sh v$VERSIONE\nFingerprint SHA-256 della root: ${CA_FINGERPRINT:-?}\nPer fidarsi della CA basta installare la root (root_ca.crt o root_ca.cer)."
+   logga "Certificati della CA esportati in $ES_DIR"
+   if [ -n "$INTERATTIVO" ]; then
+      messaggio "🏛️  Certificati della CA esportati" "📁 $ES_DIR\n\n$ES_ELENCO${note:+\n$note}"
+   else
+      printf '%s\n\n%s' "$ES_DIR" "$ES_ELENCO"
+      [ -z "$note" ] || printf '%b' "$note" >&2
+   fi
+}
+
 # Riepilogo scadenze; senza terminale (cron) stampa testo e invia la notifica
 controllaScadenze() {
    local n g st scaduti=0 critici=0 warning=0 validi=0 dettaglio=""
@@ -883,6 +1065,8 @@ menu() {
          $'🔍 Verifica certificato\tverifica' \
          $'🔄 Rinnova certificato\trinnova' \
          $'🗑️  Elimina certificato\telimina' \
+         $'📤 Esporta certificato (PEM, DER, P7B, P12)\tesporta' \
+         $'🏛️  Esporta certificati della CA\tesportaca' \
          $'⏰ Controllo scadenze\tscadenze' \
          $'📊 Dashboard certificati\tdashboard' \
          $'🔄 Rigenera certificati scaduti\trigenera' \
@@ -899,6 +1083,8 @@ menu() {
          verifica)  verificaCertificato ;;
          rinnova)   menuRinnova ;;
          elimina)   eliminaCertificato ;;
+         esporta)   esportaCertificato ;;
+         esportaca) esportaCA ;;
          scadenze)  controllaScadenze ;;
          dashboard) dashboardCertificati ;;
          rigenera)  rigeneraCertificatiScaduti ;;
@@ -934,7 +1120,7 @@ main() {
 
    if [ -z "$CA_URL" ]; then
       case ${1:-} in
-         -c|-l|-b) ;;
+         -c|-l|-b|-e|-E) ;;
          "") if conferma "Nessuna CA configurata per step. La configuro ora?"; then configuraCA; fi ;;
          *)  errore "nessuna CA configurata per step: esegui $(basename "$0") -c" ;;
       esac
@@ -953,6 +1139,8 @@ main() {
       -s)  controllaScadenze ;;
       -b)  dashboardCertificati ;;
       -l)  elencoTesto ;;
+      -e)  esportaCertificato "${2:-}" ;;
+      -E)  esportaCA ;;
       *)   errore "parametro '$1' non riconosciuto"; printf '%s\n' "$USAGE" >&2; return 1 ;;
    esac
 }
