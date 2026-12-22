@@ -224,6 +224,12 @@ pub fn dominio_da_url(url: &str) -> Option<String> {
 
 /// Cerca l'eseguibile `step`: impostazione, PATH, percorsi tipici.
 /// (Le app avviate dal Finder su macOS non ereditano il PATH della shell.)
+/// Dove la procedura guidata installa step scaricato da GitHub.
+pub fn step_locale() -> PathBuf {
+    let base = dirs::data_local_dir().unwrap_or_else(|| home().join(".local").join("share"));
+    base.join("mycert").join("bin").join(if cfg!(windows) { "step.exe" } else { "step" })
+}
+
 pub fn trova_step(cfg: &Config) -> Option<PathBuf> {
     if !cfg.step_bin.is_empty() {
         let p = PathBuf::from(&cfg.step_bin);
@@ -257,7 +263,7 @@ pub fn trova_step(cfg: &Config) -> Option<PathBuf> {
             home().join(".local").join("bin").join("step"),
         ]
     };
-    candidati.into_iter().find(|p| p.is_file())
+    candidati.into_iter().chain(std::iter::once(step_locale())).find(|p| p.is_file())
 }
 
 #[cfg(test)]

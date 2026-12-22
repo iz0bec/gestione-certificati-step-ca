@@ -12,6 +12,7 @@ use crate::certs::{self, CertInfo, Stato};
 use crate::config::{self, Config};
 use crate::export;
 use crate::ops::{self, Password, Step};
+use crate::setup;
 
 /// Codice d'errore che l'interfaccia riconosce per chiedere la password.
 const PASSWORD_RICHIESTA: &str = "PASSWORD_RICHIESTA";
@@ -303,4 +304,57 @@ pub fn registro() -> Vec<String> {
 #[tauri::command]
 pub fn percorso_log() -> String {
     Config::load().log_file().display().to_string()
+}
+
+// ---------------------------------------------------------------- procedura guidata
+
+#[tauri::command]
+pub async fn setup_stato() -> Result<setup::StatoSetup, String> {
+    in_background(|| Ok(setup::stato(&Config::load()))).await
+}
+
+/// `metodo`: "gestore" (Homebrew/winget) o "download" (archivio ufficiale da GitHub).
+#[tauri::command]
+pub async fn installa_step(metodo: String) -> Result<String, String> {
+    in_background(move || setup::installa(&Config::load(), &metodo)).await
+}
+
+#[tauri::command]
+pub async fn provisioner_jwk() -> Result<Vec<String>, String> {
+    in_background(|| Step::new(Config::load())?.nomi_provisioner_jwk()).await
+}
+
+/// Verifica la password del provisioner senza emettere certificati; se `salva`, la salva.
+/// Password vuota = verifica quella già salvata in PASSWORD_FILE.
+#[tauri::command]
+pub async fn verifica_password(
+    sessione: State<'_, Sessione>,
+    provisioner: String,
+    password: String,
+    salva: bool,
+) -> Result<String, String> {
+    let cfg = Config::load();
+    if password.is_empty() {
+        if !cfg.password_file.is_file() {
+            return Err("Inserisci la password".into());
+        }
+        let file = Password::File(cfg.password_file.clone());
+        in_background(move || Step::new(cfg)?.verifica_password(&provisioner, &file)).await?;
+        return Ok("✅ La password salvata è corretta".into());
+    }
+    let pw = password.clone();
+    in_background(move || Step::new(cfg)?.verifica_password(&provisioner, &Password::Testo(pw))).await?;
+    if salva {
+        let cfg = Config::load();
+        ops::salva_password(&cfg, &password)?;
+        Ok(format!("✅ Password corretta, salvata in {}", cfg.password_file.display()))
+    } else {
+        *sessione.password.lock().unwrap() = Some(password);
+        Ok("✅ Password corretta (ricordata fino alla chiusura dell'app)".into())
+    }
+}
+
+#[tauri::command]
+pub async fn installa_root() -> Result<String, String> {
+    in_background(|| setup::installa_root(&Step::new(Config::load())?)).await
 }

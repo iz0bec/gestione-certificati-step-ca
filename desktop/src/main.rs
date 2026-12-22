@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod export;
 mod ops;
+mod setup;
 
 fn main() {
     tauri::Builder::default()
@@ -31,6 +32,11 @@ fn main() {
             commands::dimentica_password,
             commands::registro,
             commands::percorso_log,
+            commands::setup_stato,
+            commands::installa_step,
+            commands::provisioner_jwk,
+            commands::verifica_password,
+            commands::installa_root,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio di MyCert");

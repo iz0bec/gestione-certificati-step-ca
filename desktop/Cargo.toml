@@ -1,16 +1,21 @@
 [package]
 name = "mycert-desktop"
-version = "3.2.0"
+version = "3.3.0"
 edition = "2024"
 
 [dependencies]
 dirs = "7"
+flate2 = "1.1.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11.3"
+tar = "0.4.47"
 tauri = { version = "2", features = [] }
 tempfile = "3"
 time = { version = "0.3", features = ["local-offset", "formatting", "macros"] }
+ureq = "3"
 x509-parser = "0.18"
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

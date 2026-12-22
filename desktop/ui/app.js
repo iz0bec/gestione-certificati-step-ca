@@ -125,8 +125,8 @@ async function controllaCA() {
       $('#ca-title').textContent = 'CA non configurata';
       $('#ca-sub').textContent = 'Clicca per indicare URL e fingerprint';
       $('#ca-card').title = `Manca ${S.app?.step_defaults || 'la configurazione di step'}`;
-      // primo avvio: apre subito il dialogo, una sola volta
-      if (!S.caChiesta && !pilaModali.length) { S.caChiesta = true; configuraCA(); }
+      // primo avvio: apre subito la procedura guidata, una sola volta
+      if (!S.caChiesta && !pilaModali.length) { S.caChiesta = true; procedura(); }
       return;
     }
     $('#ca-title').textContent = S.app && !S.app.step ? 'step non trovato' : 'CA non raggiungibile';
@@ -177,8 +177,8 @@ function renderCerts() {
   // avviso
   let alert = '';
   if (!S.app.step) {
-    alert = `<div class="alert">${icon('alert')}<div class="alert-text"><b>step non trovato.</b> Installa la CLI Smallstep o indica il percorso nelle impostazioni.</div>
-      <button class="btn sm" data-go="settings">Impostazioni</button></div>`;
+    alert = `<div class="alert">${icon('alert')}<div class="alert-text"><b>step non trovato.</b> MyCert usa la CLI Smallstep per parlare con la CA.</div>
+      <button class="btn sm" id="btn-wizard-step">${icon('download')}<span>Installa step…</span></button></div>`;
   } else if (n.scaduto) {
     alert = `<div class="alert">${icon('shield-x')}<div class="alert-text"><b>${n.scaduto} ${n.scaduto === 1 ? 'certificato scaduto' : 'certificati scaduti'}.</b> I servizi che li usano mostreranno errori TLS.</div>
       <button class="btn sm" id="btn-rigenera-scaduti">${icon('repeat')}<span>Rigenera ${n.scaduto === 1 ? '' : 'tutti'}</span></button></div>`;
@@ -188,6 +188,7 @@ function renderCerts() {
   $('#alert').innerHTML = alert;
   $('#btn-rigenera-scaduti')?.addEventListener('click', rigeneraScaduti);
   $('#alert [data-go]')?.addEventListener('click', (e) => vai(e.currentTarget.dataset.go));
+  $('#btn-wizard-step')?.addEventListener('click', procedura);
 
   // righe
   const q = S.q.trim().toLowerCase();
@@ -798,6 +799,304 @@ function configuraCA() {
   };
 }
 
+// ------------------------------------------------------------------ procedura guidata
+const PASSI = [
+  { id: 'step', titolo: 'step' },
+  { id: 'ca', titolo: 'CA' },
+  { id: 'password', titolo: 'Password' },
+  { id: 'root', titolo: 'Root' },
+  { id: 'preferenze', titolo: 'Preferenze' },
+  { id: 'fine', titolo: 'Fine' },
+];
+
+/** Wizard: installa step, configura la CA, il provisioner, la password, la root e le preferenze. */
+async function procedura() {
+  const W = { i: 0, st: null, provs: null, prov: '', pwOk: false, caOk: null, caErr: '', fatti: {}, saltati: new Set() };
+  const m = modale(`
+    <div class="modal-head"><div class="m-ico">${icon('shield')}</div><div><h3>Configurazione guidata</h3>
+      <p>step, Certificate Authority, password e preferenze di MyCert</p></div></div>
+    <ol class="wiz-steps" id="w-steps"></ol>
+    <div class="modal-body wiz-body" id="w-body"></div>
+    <div class="modal-foot"><button class="btn ghost" id="w-back">Indietro</button><span style="flex:1"></span>
+      <button class="btn ghost" id="w-skip">Salta</button><button class="btn primary" id="w-next">Avanti</button></div>`, { wide: true });
+  m.onClose = async () => { await carica(); controllaCA(); };
+  const corpo = $('#w-body', m.el);
+  const avanti = $('#w-next', m.el);
+
+  const aggiornaStato = async () => {
+    W.st = await invoke('setup_stato');
+    S.app = await invoke('stato');
+  };
+  const riga = (ok, testo) => `<p class="${ok ? 'ok-text' : 'ko-text'}">● ${testo}</p>`;
+  const errore = (id, e) => { $(id, m.el).textContent = ultimaRiga(String(e), 'Operazione non riuscita'); };
+  const dettagli = (t) => (t ? `<details><summary>${icon('chevron')}Dettagli</summary><pre class="inspect selectable">${esc(t)}</pre></details>` : '');
+
+  const passi = {
+    async step() {
+      const st = W.st;
+      if (st.step) {
+        corpo.innerHTML = `${riga(true, esc(st.step_versione || 'step installato'))}
+          <p class="muted mono">${esc(st.step)}</p>${dettagli(W.fatti.step)}
+          <p class="muted">MyCert usa la CLI <b>step</b> di Smallstep per parlare con la CA.</p>`;
+        return true;
+      }
+      corpo.innerHTML = `${riga(false, 'step non è installato')}
+        <p>MyCert usa la CLI <b>step</b> di Smallstep per parlare con la CA. Scegli come installarla:</p>
+        <div class="wiz-choice">
+          ${st.gestore ? `<div><button class="btn primary" id="w-gestore">${icon('download')}<span>Installa con ${esc(st.gestore)}</span></button>
+            <small class="muted">Consigliato: step si aggiorna con ${esc(st.gestore)} e lo trova anche il Terminale (<code>certificati.sh</code>).</small></div>` : ''}
+          <div><button class="btn ${st.gestore ? '' : 'primary'}" id="w-download">${icon('download')}<span>Scarica da GitHub</span></button>
+            <small class="muted">Versione ufficiale più recente, SHA-256 verificato, installata in <code>${esc(st.destinazione)}</code> senza permessi di amministratore.</small></div>
+        </div>
+        <p class="muted">L'installazione può richiedere qualche minuto.</p>
+        <label class="field" style="margin-top:18px"><span>Oppure indica dove si trova step</span>
+          <div class="wiz-inline"><input id="w-path" spellcheck="false" placeholder="/percorso/di/step"><button class="btn" id="w-usa">Usa</button></div></label>
+        <div class="err" id="w-err"></div>`;
+      const installa = async (btn, metodo) => {
+        $('#w-err', m.el).textContent = '';
+        try {
+          W.fatti.step = await occupato(btn, () => invoke('installa_step', { metodo }));
+          toast('ok', 'step installato', ultimaRiga(W.fatti.step));
+          await aggiornaStato();
+          mostraPasso();
+        } catch (e) { errore('#w-err', e); }
+      };
+      $('#w-gestore', m.el)?.addEventListener('click', (e) => installa(e.currentTarget, 'gestore'));
+      $('#w-download', m.el).onclick = (e) => installa(e.currentTarget, 'download');
+      $('#w-usa', m.el).onclick = async () => {
+        const percorso = $('#w-path', m.el).value.trim();
+        const p = percorso && await invoke('verifica_step', { percorso });
+        if (!p) { $('#w-err', m.el).textContent = 'step non trovato in quel percorso.'; return; }
+        try { await invoke('salva_config', { config: { ...S.app.config, step_bin: p } }); await aggiornaStato(); mostraPasso(); }
+        catch (e) { errore('#w-err', e); }
+      };
+      return false;
+    },
+
+    async ca() {
+      const ca = W.st.ca;
+      const form = (v = {}) => `
+        <form id="w-ca">
+          <label class="field"><span>URL della CA</span><input id="w-url" placeholder="https://ca.esempio.lan" value="${esc(v.url || '')}" spellcheck="false" autocomplete="off"></label>
+          <label class="field"><span>Fingerprint della root (SHA-256)</span><input id="w-fp" class="mono" placeholder="64 caratteri esadecimali" value="${esc(v.fingerprint || '')}" spellcheck="false" autocomplete="off">
+            <small>Sul server: <code>step certificate fingerprint $(step path)/certs/root_ca.crt</code></small></label>
+          <button class="btn primary" id="w-boot">${icon('shield')}<span>Configura (step ca bootstrap)</span></button>
+        </form><div class="err" id="w-err"></div>`;
+      if (!ca || W.cambiaCA) {
+        corpo.innerHTML = `<p>Indica la tua CA Smallstep: step ne scarica la root e ne verifica il fingerprint.
+          La configurazione vale anche per <code>certificati.sh</code> e per il Terminale.</p>${form(ca || {})}`;
+        $('#w-url', m.el).focus();
+        $('#w-ca', m.el).onsubmit = async (e) => {
+          e.preventDefault();
+          const url = $('#w-url', m.el).value.trim();
+          const fingerprint = $('#w-fp', m.el).value.trim().replace(/[\s:]/g, '');
+          try {
+            await occupato($('#w-boot', m.el), () => invoke('configura_ca', { url, fingerprint }));
+            W.cambiaCA = false; W.caOk = null; W.provs = null;
+            await aggiornaStato();
+            mostraPasso();
+          } catch (err) { errore('#w-err', err); }
+        };
+        return false;
+      }
+      corpo.innerHTML = `<dl class="kv"><dt>URL</dt><dd class="mono">${esc(ca.url)}</dd>
+          <dt>Fingerprint</dt><dd class="mono">${esc(ca.fingerprint || '—')}</dd><dt>Root</dt><dd class="mono">${esc(ca.root || '—')}</dd></dl>
+        <div id="w-health"><p class="muted"><span class="spin"></span> Verifica della CA (step ca health)…</p></div>
+        <div class="wiz-inline"><button class="btn" id="w-retry">${icon('refresh')}<span>Verifica di nuovo</span></button>
+          <button class="btn ghost" id="w-cambia">Cambia CA…</button></div>`;
+      $('#w-cambia', m.el).onclick = () => { W.cambiaCA = true; mostraPasso(); };
+      const verifica = async () => {
+        $('#w-health', m.el).innerHTML = '<p class="muted"><span class="spin"></span> Verifica della CA (step ca health)…</p>';
+        try { await invoke('ca_health'); W.caOk = true; W.caErr = ''; } catch (e) { W.caOk = false; W.caErr = String(e); }
+        if (!m.el.isConnected || PASSI[W.i].id !== 'ca') return;
+        const reteLocale = /no route to host/i.test(W.caErr) && W.st.os === 'macos';
+        $('#w-health', m.el).innerHTML = W.caOk ? riga(true, 'CA raggiungibile')
+          : riga(false, 'CA non raggiungibile') + (reteLocale
+            ? '<p>macOS blocca l\'accesso alla rete locale: consenti MyCert in <b>Impostazioni di Sistema › Privacy e sicurezza › Rete locale</b>, poi riprova.</p>'
+            : `<pre class="inspect selectable">${esc(W.caErr)}</pre>`);
+        avanti.disabled = !W.caOk;
+      };
+      $('#w-retry', m.el).onclick = verifica;
+      verifica();
+      return false;
+    },
+
+    async password() {
+      if (!W.provs) {
+        corpo.innerHTML = '<p class="muted"><span class="spin"></span> Lettura dei provisioner della CA…</p>';
+        try { W.provs = await invoke('provisioner_jwk'); } catch (e) {
+          corpo.innerHTML = `${riga(false, 'Impossibile leggere i provisioner')}<pre class="inspect selectable">${esc(String(e))}</pre>`;
+          return false;
+        }
+        W.prov = W.provs.includes(S.app.config.provisioner) ? S.app.config.provisioner : W.provs[0];
+      }
+      const salvata = S.app.password_salvata;
+      corpo.innerHTML = `
+        <div class="field"><span>Provisioner JWK</span>
+          ${W.provs.length > 1
+            ? W.provs.map((p) => `<label class="check"><input type="radio" name="w-prov" value="${esc(p)}" ${p === W.prov ? 'checked' : ''}> ${esc(p)}</label>`).join('')
+            : `<div class="mono">${esc(W.prov)}</div>`}
+          <small>MyCert lo usa per firmare i certificati con la password della CA.</small></div>
+        <form id="w-pw">
+          <label class="field"><span>Password del provisioner</span><input type="password" id="w-pass" autocomplete="current-password"
+            placeholder="${salvata ? 'già salvata: lascia vuoto per verificarla' : ''}">
+            <small>Viene verificata decifrando in locale la chiave del provisioner: nessun certificato viene emesso.</small></label>
+          <label class="check"><input type="checkbox" id="w-salva" ${salvata ? '' : 'checked'}> Salva in <code>${esc(S.app.config.password_file)}</code> (permessi 600)</label>
+          <button class="btn" id="w-verifica">${icon('key')}<span>Verifica${salvata ? '' : ' e salva'}</span></button>
+        </form>
+        <div id="w-esito">${W.pwOk ? riga(true, 'Password verificata') : ''}</div><div class="err" id="w-err"></div>
+        <p class="muted">Facoltativa: se non la salvi, MyCert la chiede quando serve.</p>`;
+      $$('[name="w-prov"]', m.el).forEach((r) => (r.onchange = () => { W.prov = r.value; W.pwOk = false; $('#w-esito', m.el).innerHTML = ''; }));
+      const salva = $('#w-salva', m.el);
+      salva.onchange = () => { $('#w-verifica span', m.el).textContent = salva.checked ? 'Verifica e salva' : 'Verifica'; };
+      $('#w-pw', m.el).onsubmit = async (e) => {
+        e.preventDefault();
+        $('#w-err', m.el).textContent = '';
+        const password = $('#w-pass', m.el).value;
+        try {
+          const r = await occupato($('#w-verifica', m.el), () => invoke('verifica_password',
+            { provisioner: W.prov, password, salva: !!password && salva.checked }));
+          W.pwOk = true;
+          $('#w-esito', m.el).innerHTML = riga(true, esc(r.replace(/^✅\s*/, '')));
+          $('#w-pass', m.el).value = '';
+          S.app = await invoke('stato');
+        } catch (err) { W.pwOk = false; $('#w-esito', m.el).innerHTML = ''; errore('#w-err', err); }
+      };
+      return true;
+    },
+
+    async root() {
+      const st = W.st;
+      const come = { macos: 'macOS chiederà la password del Mac; la root diventa attendibile per il tuo utente (Portachiavi).',
+        windows: 'Windows chiederà conferma; la root viene aggiunta ai certificati attendibili del tuo utente.',
+        linux: 'Verrà chiesta la password di amministratore (pkexec); la root viene aggiunta ai certificati del sistema.' }[st.os];
+      if (!st.ca) { corpo.innerHTML = riga(false, 'Configura prima la CA'); return true; }
+      corpo.innerHTML = `
+        <p>Installando la root della CA tra i certificati attendibili, browser e programmi di questo computer
+          si fidano dei certificati emessi dalla tua CA (niente avvisi di sicurezza).</p>
+        ${st.root_attendibile === true ? riga(true, 'La root della CA è già attendibile su questo computer') : ''}
+        ${st.root_attendibile === false ? riga(false, 'La root della CA non è ancora attendibile') : ''}
+        ${st.root_attendibile !== true ? `<button class="btn primary" id="w-root">${icon('shield')}<span>Installa la root</span></button>
+          <p class="muted">${come}</p>` : ''}
+        <p class="muted mono">${esc(st.ca.root)}</p>
+        <div id="w-esito"></div><div class="err" id="w-err"></div>
+        <p class="muted">Firefox usa un archivio proprio se non è impostato per fidarsi del sistema; gli altri computer
+          possono usare i file di <b>Esporta certificati CA</b> nelle Impostazioni.</p>`;
+      $('#w-root', m.el)?.addEventListener('click', async (e) => {
+        $('#w-err', m.el).textContent = '';
+        try {
+          const r = await occupato(e.currentTarget, () => invoke('installa_root'));
+          W.fatti.root = true;
+          await aggiornaStato();
+          await mostraPasso();
+          $('#w-esito', m.el).innerHTML = `<pre class="inspect selectable">${esc(r)}</pre>`;
+        } catch (err) { errore('#w-err', err); }
+      });
+      return true;
+    },
+
+    async preferenze() {
+      const c = S.app.config;
+      const auto = S.app.dominio_effettivo && !c.dominio ? S.app.dominio_effettivo : '';
+      corpo.innerHTML = `
+        <form id="w-pref">
+          <label class="field"><span>Cartella dei certificati</span><input name="certs_dir" value="${esc(c.certs_dir)}" required spellcheck="false">
+            <small>Condivisa con <code>certificati.sh</code>.</small></label>
+          <label class="field"><span>Dominio di default</span><input name="dominio" value="${esc(c.dominio)}" placeholder="${esc(auto ? `automatico: ${auto}` : 'automatico (dall\'URL della CA)')}" spellcheck="false">
+            <small>Aggiunto ai nomi senza punto: <b>app</b> → <b id="w-dom">app.${esc(c.dominio || auto || '…')}</b></small></label>
+          <div class="row2">
+            <label class="field"><span>Avviso critico entro (giorni)</span><input name="soglia_critica" type="number" min="0" value="${c.soglia_critica}" required></label>
+            <label class="field"><span>Avviso entro (giorni)</span><input name="soglia_warning" type="number" min="0" value="${c.soglia_warning}" required></label>
+          </div>
+        </form><div class="err" id="w-err"></div>`;
+      const f = $('#w-pref', m.el);
+      f.elements.dominio.oninput = () => { $('#w-dom', m.el).textContent = `app.${f.elements.dominio.value.trim() || auto || '…'}`; };
+      return true;
+    },
+
+    async fine() {
+      const st = W.st;
+      const voce = (ok, testo) => `<li class="${ok ? 'ok-text' : 'muted'}">${ok ? '✓' : '–'} ${testo}</li>`;
+      corpo.innerHTML = `<ul class="wiz-summary">
+          ${voce(!!st.step, st.step ? `step: ${esc(st.step_versione || st.step)}` : 'step non installato')}
+          ${voce(!!st.ca, st.ca ? `CA: ${esc(st.ca.url)}` : 'CA non configurata')}
+          ${voce(W.pwOk || S.app.password_salvata, W.pwOk ? `Password verificata (${esc(W.prov)})` : S.app.password_salvata ? 'Password salvata' : 'Password: verrà chiesta quando serve')}
+          ${voce(st.root_attendibile === true || W.fatti.root, st.root_attendibile === true || W.fatti.root ? 'Root della CA attendibile' : 'Root della CA non installata nel sistema')}
+          ${voce(true, `Certificati in ${esc(S.app.config.certs_dir)}`)}
+        </ul>
+        <p class="muted">Puoi ripetere la procedura dalle Impostazioni.</p>`;
+      return true;
+    },
+  };
+
+  async function mostraPasso() {
+    const p = PASSI[W.i];
+    $('#w-steps', m.el).innerHTML = PASSI.map((x, j) =>
+      W.saltati.has(x.id) && j !== W.i
+        ? `<li class="skipped" title="Saltato"><span>${j + 1}</span>${esc(x.titolo)}</li>`
+        : `<li class="${j < W.i ? 'done' : j === W.i ? 'current' : ''}"><span>${j < W.i ? icon('check') : j + 1}</span>${esc(x.titolo)}</li>`).join('');
+    $('#w-back', m.el).style.visibility = W.i ? 'visible' : 'hidden';
+    $('#w-skip', m.el).classList.toggle('hidden', p.id === 'fine');
+    avanti.textContent = p.id === 'fine' ? (S.app.certs.length ? 'Chiudi' : 'Crea il primo certificato') : 'Avanti';
+    avanti.disabled = false;
+    const pronto = await passi[p.id]();
+    if (PASSI[W.i] === p) avanti.disabled = !pronto;
+  }
+
+  async function salvaPreferenze() {
+    const f = $('#w-pref', m.el);
+    if (!f.reportValidity()) return false;
+    const config = {
+      ...S.app.config,
+      certs_dir: f.elements.certs_dir.value.trim(),
+      dominio: f.elements.dominio.value.trim(),
+      soglia_critica: Number(f.elements.soglia_critica.value),
+      soglia_warning: Number(f.elements.soglia_warning.value),
+      // provisioner esplicito solo se la CA ne ha più di uno (o era già impostato)
+      provisioner: W.prov && (W.provs?.length > 1 || S.app.config.provisioner) ? W.prov : S.app.config.provisioner,
+    };
+    try {
+      await invoke('salva_config', { config });
+      S.app = await invoke('stato');
+      return true;
+    } catch (e) { errore('#w-err', e); return false; }
+  }
+
+  $('#w-back', m.el).onclick = () => { if (W.i) { W.i--; mostraPasso(); } };
+  // un passo saltato resta "da fare" solo se non era già a posto
+  const completo = (id) => ({
+    step: !!W.st.step,
+    ca: !!W.st.ca && W.caOk === true,
+    password: W.pwOk || S.app.password_salvata,
+    root: W.st.root_attendibile === true || !!W.fatti.root,
+  })[id] || false;
+  $('#w-skip', m.el).onclick = () => {
+    const id = PASSI[W.i].id;
+    if (completo(id)) W.saltati.delete(id); else W.saltati.add(id);
+    W.i++;
+    mostraPasso();
+  };
+  avanti.onclick = async () => {
+    const id = PASSI[W.i].id;
+    if (id === 'preferenze' && !(await occupato(avanti, salvaPreferenze))) return;
+    if (id === 'fine') {
+      const nuovo = !S.app.certs.length;
+      m.close();
+      if (nuovo) setTimeout(() => nuovoCertificato(), 50);
+      return;
+    }
+    W.saltati.delete(id);
+    W.i++;
+    mostraPasso();
+  };
+
+  corpo.innerHTML = '<p class="muted"><span class="spin"></span> Controllo della configurazione…</p>';
+  try { await aggiornaStato(); } catch (e) { corpo.innerHTML = `<pre class="inspect selectable">${esc(String(e))}</pre>`; return; }
+  // si parte dal primo passo da completare
+  W.i = !W.st.step ? 0 : !W.st.ca ? 1 : 0;
+  mostraPasso();
+}
+
 function anteprimaDominio() {
   const v = $('#settings-form').elements.dominio.value.trim();
   const auto = S.app.ca ? S.app.dominio_effettivo : '';
@@ -862,8 +1161,9 @@ function init() {
   $('#btn-backup').onclick = backup;
   $('#btn-log-refresh').onclick = () => renderLog();
   $('#ca-retry').onclick = (e) => { e.stopPropagation(); controllaCA(); };
-  $('#ca-card').onclick = () => { if (!S.caOk) (S.app?.ca ? vai('settings') : configuraCA()); };
+  $('#ca-card').onclick = () => { if (!S.caOk) (S.app?.ca && S.app?.step ? vai('settings') : procedura()); };
   $('#btn-ca').onclick = configuraCA;
+  $('#btn-wizard').onclick = procedura;
   $('#settings-form').addEventListener('submit', salvaSettings);
   $('#btn-ca-export').onclick = (e) => esportaCA(e.currentTarget);
   $('#settings-form').elements.dominio.addEventListener('input', anteprimaDominio);
@@ -889,7 +1189,11 @@ function init() {
   });
 
   $('#list').innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
-  carica().then(controllaCA);
+  carica().then(() => {
+    // primo avvio senza step o senza CA: procedura guidata
+    if (S.app && (!S.app.step || !S.app.ca)) { S.caChiesta = true; procedura(); }
+    controllaCA();
+  });
   // aggiorna i giorni rimanenti ogni 10 minuti
   setInterval(carica, 10 * 60 * 1000);
 }

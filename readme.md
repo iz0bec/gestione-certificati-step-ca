@@ -85,6 +85,8 @@ Applicazione [Tauri 2](https://tauri.app): backend in Rust, interfaccia HTML/CSS
 - Elenco con stato, nomi alternativi e barra di validità; schede di riepilogo cliccabili come filtro; ricerca (`/`)
 - Pannello di dettaglio: giorni rimanenti, SAN, cartella, dettagli tecnici, Rinnova / Rigenera / Esporta / Elimina
 - Esportazione dei certificati della CA dalle Impostazioni (*Esporta certificati CA*)
+- Configurazione guidata al primo avvio: installa step (Homebrew/winget o download ufficiale verificato),
+  configura la CA, verifica la password del provisioner, installa la root della CA nel sistema
 - Nuovo certificato guidato (`n`): anteprima del nome, SAN come etichette con suggerimenti, durate predefinite
 - Rigenerazione dei certificati scaduti dall'avviso in alto, backup completo, registro delle operazioni
 - Tema chiaro/scuro/automatico; la password della CA viene chiesta solo se serve (e si può ricordare o salvare)

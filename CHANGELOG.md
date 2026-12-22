@@ -7,6 +7,22 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Non rilasciato]
 
+## [3.3.0] - 2026-12-22 🧭
+
+### ✨ Novità
+
+- **Configurazione guidata** nell'app desktop, aperta al primo avvio se mancano step o la CA e richiamabile
+  dalle Impostazioni (*Configurazione guidata…*) o dall'avviso "step non trovato":
+  1. installa **step** con Homebrew/winget se presenti, altrimenti scarica l'archivio ufficiale da GitHub
+     (verificato con lo SHA-256 di `checksums.txt`) nella cartella dati dell'app
+  2. configura la CA (`step ca bootstrap`) e ne verifica la raggiungibilità, con l'indicazione per il
+     permesso *Rete locale* su macOS
+  3. sceglie il provisioner JWK e **verifica la password** decifrandone la chiave in locale (nessun
+     certificato emesso), con salvataggio facoltativo
+  4. installa la **root della CA tra i certificati attendibili** (macOS: Portachiavi dell'utente;
+     Linux: `pkexec`; Windows: archivio dell'utente)
+  5. imposta cartella dei certificati, dominio e soglie di scadenza
+
 ## [3.2.0] - 2026-12-11 📤
 
 ### ✨ Novità
