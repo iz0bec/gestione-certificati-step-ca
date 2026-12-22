@@ -62,4 +62,4 @@ I flussi interattivi dello script si provano con `NO_GUM=1` e un pty (stdin da p
 - `~/.bin/certificati.sh` è un symlink a `certificati.sh` del progetto: non va aggiornato.
 - `nuovo-certificato.sh` è solo un rimando a `certificati.sh -n`; `new-cert.sh` è un symlink a `certificati.sh`.
 - `docs/readme.md` e `docs/features-v2.md` sono documentazione storica della v2 (descrivono anche file che non esistono).
-- Remote: `origin` = GitLab self-hosted `http://mygitlab.iz0bec.info/sbart64/gestione-certificati.git`; `github` = repository **pubblico** `https://github.com/iz0bec/gestione-certificati-step-ca` (`main` traccia `github/main`: per GitLab `git push origin main`). Pubblicare su entrambi. Licenza AGPL-3.0.
+- Remote: `origin` = GitLab self-hosted `https://mygitlab.iz0bec.info/sbart64/gestione-certificati.git`; `github` = repository **pubblico** `https://github.com/iz0bec/gestione-certificati-step-ca` (`main` traccia `github/main`: per GitLab `git push origin main`). Pubblicare su entrambi. Licenza AGPL-3.0.
